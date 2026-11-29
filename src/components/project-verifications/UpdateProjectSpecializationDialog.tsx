@@ -145,12 +145,21 @@ export const UpdateProjectSpecializationDialog: React.FC<UpdateProjectSpecializa
         handleClose();
       }, 1000);
     } catch (err: unknown) {
-      setErrorMessage(
-        getApiErrorMessage(
-          err,
-          'Cập nhật chuyên ngành dự án thất bại. Vui lòng kiểm tra lại kết nối hoặc quyền truy cập.'
-        )
+      const apiMessage = getApiErrorMessage(
+        err,
+        'Cập nhật chuyên ngành dự án thất bại. Vui lòng kiểm tra lại kết nối hoặc quyền truy cập.'
       );
+      if (
+        apiMessage
+          .toLowerCase()
+          .includes('specialization cannot change after a verification request exists')
+      ) {
+        setErrorMessage(
+          'Chuyên ngành của dự án không thể thay đổi sau khi đã có yêu cầu thẩm định.'
+        );
+      } else {
+        setErrorMessage(apiMessage);
+      }
     } finally {
       setIsSubmitting(false);
     }
