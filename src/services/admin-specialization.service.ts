@@ -25,5 +25,26 @@ export const adminSpecializationService = {
     );
     return response.data;
   },
+
+  getAssessorSpecializations: async (userId: string, signal?: AbortSignal): Promise<Specialization[]> => {
+    const response = await apiClient.get<Specialization[]>(
+      `/admin/assessors/${encodeURIComponent(userId)}/specializations`,
+      { signal }
+    );
+    return response.data;
+  },
+
+  setAssessorSpecializations: async (
+    userId: string,
+    specializationIds: string[],
+    signal?: AbortSignal
+  ): Promise<Specialization[]> => {
+    const response = await apiClient.put<Specialization[]>(
+      `/admin/assessors/${encodeURIComponent(userId)}/specializations`,
+      { specializationIds },
+      { signal }
+    );
+    return response.data;
+  },
 };
 

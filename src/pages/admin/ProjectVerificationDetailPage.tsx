@@ -25,6 +25,7 @@ import type {
   ProjectVerificationDetailResponse,
   VerificationAssignmentResponse,
   SuitableAssessorSpecialization,
+  VerificationPaymentResponse,
 } from '../../types/admin-project-verifications';
 import {
   ProjectVerificationStatus,
@@ -39,6 +40,9 @@ import {
   VerificationAssignmentStatus,
   verificationAssignmentStatusLabels,
   verificationAssignmentStatusStyles,
+  VerificationPaymentStatus,
+  verificationPaymentStatusLabels,
+  verificationPaymentStatusStyles,
 } from '../../types/admin-project-verifications';
 import { getApiErrorMessage } from '../../services/api';
 import { AssignVerificatorDialog } from '../../components/project-verifications/AssignVerificatorDialog';
@@ -46,6 +50,11 @@ import { ReplaceVerificatorDialog } from '../../components/project-verifications
 import { AssignmentHistoryPanel } from '../../components/project-verifications/AssignmentHistoryPanel';
 import { VerificationReportView } from '../../components/project-verifications/VerificationReportView';
 import { UpdateProjectSpecializationDialog } from '../../components/project-verifications/UpdateProjectSpecializationDialog';
+import { PaymentReconcileDialog } from '../../components/project-verifications/PaymentReconcileDialog';
+import {
+  isBookingRecoveryEligible,
+  translatePaymentDiagnostic,
+} from '../../utils/admin-verification-helpers';
 
 type DetailTab = 'overview' | 'assignments' | 'report' | 'payments';
 
@@ -75,6 +84,10 @@ export const ProjectVerificationDetailPage: React.FC = () => {
   const [isUpdateSpecializationOpen, setIsUpdateSpecializationOpen] = useState<boolean>(false);
   const [selectedAssignmentToReplace, setSelectedAssignmentToReplace] =
     useState<VerificationAssignmentResponse | null>(null);
+  const [paymentDialogState, setPaymentDialogState] = useState<{
+    payment: VerificationPaymentResponse;
+    initialStep: 'reconcile' | 'recover';
+  } | null>(null);
 
   const formatDate = (dateStr?: string | null) => {
     if (!dateStr) return '—';
@@ -419,6 +432,9 @@ export const ProjectVerificationDetailPage: React.FC = () => {
   // Báo cáo thẩm định count
   const reportCount =
     finalResult?.reports?.length || (assignments.some((a) => a.report) ? 1 : 0);
+
+  const recoverablePayment =
+    payments.find((p) => isBookingRecoveryEligible(detail, p.transactionId)) || null;
 
   return (
     <div className="space-y-6 animate-fade-in p-6 max-w-7xl mx-auto">
@@ -1070,6 +1086,46 @@ export const ProjectVerificationDetailPage: React.FC = () => {
                 </div>
               </div>
 
+              {/* Booking recovery banner if an eligible payment exists */}
+              {recoverablePayment && (
+                <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                  <div className="flex items-start gap-2.5 text-amber-900">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <p className="font-bold">
+                        Có giao dịch đã thanh toán đang chờ xử lý khôi phục lịch
+                      </p>
+                      <p className="text-amber-800">
+                        {translatePaymentDiagnostic(recoverablePayment.failureReason, 'payment') ||
+                          'Hồ sơ đủ điều kiện khôi phục khung giờ họp ban đầu.'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleTabChange('payments')}
+                      className="px-3 py-1.5 text-xs font-semibold text-amber-900 bg-white hover:bg-amber-100 border border-amber-300 rounded-lg transition"
+                    >
+                      Xem giao dịch
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPaymentDialogState({
+                          payment: recoverablePayment,
+                          initialStep: 'recover',
+                        })
+                      }
+                      className="px-3 py-1.5 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg shadow-xs transition flex items-center gap-1.5"
+                    >
+                      <Calendar className="w-3.5 h-3.5" />
+                      <span>Khôi phục lịch đã thanh toán</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Cancellation Note if any */}
               {detail.cancellationReason && (
                 <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800 space-y-1">
@@ -1125,71 +1181,150 @@ export const ProjectVerificationDetailPage: React.FC = () => {
               </p>
             ) : (
               <div className="space-y-4">
-                {payments.map((p) => (
-                  <div
-                    key={p.transactionId}
-                    className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-3"
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/60 pb-2.5">
-                      <div className="space-y-0.5">
-                        <span className="font-semibold text-slate-800">
-                          {packageName ? `Thanh toán gói: ${packageName}` : 'Thanh toán phí thẩm định'}
-                        </span>
-                        <p className="text-slate-500 text-[11px]">
-                          Thanh toán lúc: {formatDate(p.paidAt)}
-                        </p>
+                {payments.map((p) => {
+                  const paymentStatus = p.status as VerificationPaymentStatus;
+                  const pStatusLabel =
+                    verificationPaymentStatusLabels[paymentStatus] || 'Không xác định';
+                  const pStatusStyle =
+                    verificationPaymentStatusStyles[paymentStatus] ||
+                    verificationPaymentStatusStyles[VerificationPaymentStatus.Pending];
+                  const translatedFailure = translatePaymentDiagnostic(
+                    p.failureReason,
+                    'payment'
+                  );
+                  const canRecoverThisPayment = isBookingRecoveryEligible(
+                    detail,
+                    p.transactionId
+                  );
+
+                  return (
+                    <div
+                      key={p.transactionId}
+                      className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-3"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/60 pb-2.5">
+                        <div className="space-y-0.5">
+                          <span className="font-semibold text-slate-800">
+                            {packageName
+                              ? `Thanh toán gói: ${packageName}`
+                              : 'Thanh toán phí thẩm định'}
+                          </span>
+                          <p className="text-slate-500 text-[11px]">
+                            Thanh toán lúc: {formatDate(p.paidAt)}
+                          </p>
+                        </div>
+
+                        <div className="text-right space-y-1">
+                          <span className="text-base font-bold text-slate-900 block">
+                            {p.amount?.toLocaleString('vi-VN')} ₫
+                          </span>
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded text-[10px] font-semibold border ${pStatusStyle.bg} ${pStatusStyle.text} ${pStatusStyle.border}`}
+                          >
+                            {pStatusLabel}
+                          </span>
+                        </div>
                       </div>
 
-                      <div className="text-right">
-                        <span className="text-base font-bold text-slate-900 block">
-                          {p.amount?.toLocaleString('vi-VN')} đ
-                        </span>
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded text-[10px] font-semibold ${
-                            p.status === 1
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-rose-100 text-rose-800'
+                      {translatedFailure && (
+                        <div
+                          className={`p-2.5 rounded-lg text-xs border ${
+                            p.status === VerificationPaymentStatus.Success
+                              ? 'bg-amber-50 text-amber-900 border-amber-200'
+                              : 'bg-rose-50 text-rose-700 border-rose-200'
                           }`}
                         >
-                          {p.status === 1 ? 'Thành công' : 'Không thành công'}
-                        </span>
-                      </div>
-                    </div>
+                          <span className="font-semibold">
+                            {p.status === VerificationPaymentStatus.Success
+                              ? 'Cần kiểm tra xử lý:'
+                              : 'Chẩn đoán:'}
+                          </span>{' '}
+                          {translatedFailure}
+                        </div>
+                      )}
 
-                    {p.failureReason && (
-                      <div className="p-2.5 bg-rose-50 text-rose-700 rounded-lg text-xs">
-                        <span className="font-semibold">Lý do thất bại:</span> {p.failureReason}
-                      </div>
-                    )}
+                      {/* Action buttons for this payment */}
+                      <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPaymentDialogState({
+                              payment: p,
+                              initialStep: 'reconcile',
+                            })
+                          }
+                          className="px-3.5 py-1.5 text-xs font-semibold text-blue-700 bg-white hover:bg-blue-50 border border-blue-200 rounded-lg shadow-xs transition inline-flex items-center gap-1.5"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Đối soát thanh toán</span>
+                        </button>
 
-                    {/* Refunds */}
-                    {p.refunds && p.refunds.length > 0 && (
-                      <div className="space-y-2 pt-2 border-t border-slate-200/60">
-                        <span className="font-semibold text-slate-700 block">
-                          Yêu cầu hoàn tiền ({p.refunds.length}):
-                        </span>
-                        {p.refunds.map((ref) => (
-                          <div
-                            key={ref.id}
-                            className="p-2.5 bg-white rounded border border-slate-200 flex items-center justify-between"
+                        {canRecoverThisPayment && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPaymentDialogState({
+                                payment: p,
+                                initialStep: 'recover',
+                              })
+                            }
+                            className="px-3.5 py-1.5 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg shadow-xs transition inline-flex items-center gap-1.5"
                           >
-                            <div>
-                              <p className="font-medium text-slate-800">
-                                Số tiền: {ref.amount?.toLocaleString('vi-VN')} đ
-                              </p>
-                              <p className="text-slate-500 text-[11px]">
-                                Lý do: {ref.reason}
-                              </p>
-                            </div>
-                            <span className="text-[11px] font-medium text-slate-500">
-                              {formatDate(ref.completedAt || ref.requestedAt)}
-                            </span>
-                          </div>
-                        ))}
+                            <Calendar className="w-3.5 h-3.5" />
+                            <span>Khôi phục lịch đã thanh toán</span>
+                          </button>
+                        )}
                       </div>
-                    )}
-                  </div>
-                ))}
+
+                      {/* Refunds */}
+                      {p.refunds && p.refunds.length > 0 && (
+                        <div className="space-y-2 pt-2 border-t border-slate-200/60">
+                          <span className="font-semibold text-slate-700 block">
+                            Yêu cầu hoàn tiền ({p.refunds.length}):
+                          </span>
+                          {p.refunds.map((ref) => {
+                            const refStatus = ref.status as VerificationPaymentStatus;
+                            const refLabel =
+                              refStatus === VerificationPaymentStatus.Success
+                                ? 'Đã hoàn tiền'
+                                : refStatus === VerificationPaymentStatus.Failed
+                                ? 'Hoàn tiền thất bại'
+                                : 'Đang chờ hoàn tiền';
+                            const refStyle =
+                              verificationPaymentStatusStyles[refStatus] ||
+                              verificationPaymentStatusStyles[VerificationPaymentStatus.Pending];
+
+                            return (
+                              <div
+                                key={ref.id}
+                                className="p-2.5 bg-white rounded border border-slate-200 flex flex-wrap items-center justify-between gap-2"
+                              >
+                                <div className="space-y-0.5">
+                                  <div className="flex items-center gap-2">
+                                    <p className="font-medium text-slate-800">
+                                      Số tiền: {ref.amount?.toLocaleString('vi-VN')} ₫
+                                    </p>
+                                    <span
+                                      className={`inline-block px-2 py-0.5 rounded text-[10px] font-semibold border ${refStyle.bg} ${refStyle.text} ${refStyle.border}`}
+                                    >
+                                      {refLabel}
+                                    </span>
+                                  </div>
+                                  <p className="text-slate-500 text-[11px]">
+                                    Lý do: {ref.reason}
+                                  </p>
+                                </div>
+                                <span className="text-[11px] font-medium text-slate-500">
+                                  {formatDate(ref.completedAt || ref.requestedAt)}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1229,6 +1364,21 @@ export const ProjectVerificationDetailPage: React.FC = () => {
         currentSpecialization={project.specialization}
         onSuccess={handleSpecializationUpdated}
       />
+
+      {paymentDialogState && (
+        <PaymentReconcileDialog
+          key={`${paymentDialogState.payment.transactionId}:${paymentDialogState.initialStep}`}
+          isOpen={Boolean(paymentDialogState)}
+          onClose={() => setPaymentDialogState(null)}
+          detail={detail}
+          payment={paymentDialogState.payment}
+          packageName={packageName}
+          initialStep={paymentDialogState.initialStep}
+          onDetailUpdated={(updatedDetail) => {
+            setDetail(updatedDetail);
+          }}
+        />
+      )}
     </div>
   );
 };

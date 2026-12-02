@@ -447,6 +447,41 @@ export interface ReplaceVerificatorRequest {
 
 // 6. Payment & Refund Types
 
+export const VerificationPaymentStatus = {
+  Pending: 0,
+  Success: 1,
+  Failed: 2,
+} as const;
+export type VerificationPaymentStatus =
+  (typeof VerificationPaymentStatus)[keyof typeof VerificationPaymentStatus];
+
+export const verificationPaymentStatusLabels: Record<VerificationPaymentStatus, string> = {
+  [VerificationPaymentStatus.Pending]: 'Đang chờ thanh toán',
+  [VerificationPaymentStatus.Success]: 'Thành công',
+  [VerificationPaymentStatus.Failed]: 'Thất bại',
+};
+
+export const verificationPaymentStatusStyles: Record<
+  VerificationPaymentStatus,
+  { bg: string; text: string; border: string }
+> = {
+  [VerificationPaymentStatus.Pending]: {
+    bg: 'bg-amber-50',
+    text: 'text-amber-700',
+    border: 'border-amber-200',
+  },
+  [VerificationPaymentStatus.Success]: {
+    bg: 'bg-emerald-50',
+    text: 'text-emerald-700',
+    border: 'border-emerald-200',
+  },
+  [VerificationPaymentStatus.Failed]: {
+    bg: 'bg-rose-50',
+    text: 'text-rose-700',
+    border: 'border-rose-200',
+  },
+};
+
 export interface VerificationRefundResponse {
   id: string;
   amount: number;
@@ -467,6 +502,32 @@ export interface VerificationPaymentResponse {
   refunds: VerificationRefundResponse[];
   requiresManualReview?: boolean;
   failureReason?: string | null;
+}
+
+export interface TransactionResponse {
+  id: string;
+  verificationId?: string | null;
+  packageId?: string | null;
+  amountVnd: number;
+  currency: string;
+  status: number;
+  provider: string;
+  providerOrderCode?: string | null;
+  providerPaymentLinkId?: string | null;
+  checkoutUrl?: string | null;
+  paidAt?: string | null;
+  expiredAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  reconciliationRequired: boolean;
+  requiresReview: boolean;
+  diagnosticCode?: string | null;
+  qrCode?: string | null;
+}
+
+export interface RecoverPaidBookingRequest {
+  transactionId: string;
+  reason: string;
 }
 
 // 7. Project & Verification Responses
