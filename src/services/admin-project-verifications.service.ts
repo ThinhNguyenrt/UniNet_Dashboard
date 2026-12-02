@@ -8,6 +8,9 @@ import type {
   VerificationRefundResponse,
   ProjectVerificationFilter,
   SuitableAssessorSpecialization,
+  TransactionResponse,
+  RecoverPaidBookingRequest,
+  ProjectVerificationResponse,
 } from '../types/admin-project-verifications';
 
 const packageCache = new Map<string, { id: string; name: string; code: string; price: number }>();
@@ -169,6 +172,43 @@ export const adminProjectVerificationsService = {
       }
       throw err;
     }
+  },
+
+  /**
+   * Đối soát giao dịch thanh toán phí thẩm định với PayOS
+   * POST /api/admin/project-verifications/{verificationId}/payments/{transactionId}/reconcile (không body)
+   */
+  async reconcilePayment(
+    verificationId: string,
+    transactionId: string,
+    signal?: AbortSignal
+  ): Promise<TransactionResponse> {
+    const response = await apiClient.post<TransactionResponse>(
+      `/admin/project-verifications/${encodeURIComponent(verificationId)}/payments/${encodeURIComponent(transactionId)}/reconcile`,
+      undefined,
+      { signal }
+    );
+    return response.data;
+  },
+
+  /**
+   * Khôi phục lịch thẩm định đã thanh toán
+   * POST /api/admin/project-verifications/{verificationId}/recover-paid-booking
+   */
+  async recoverPaidBooking(
+    verificationId: string,
+    data: RecoverPaidBookingRequest,
+    signal?: AbortSignal
+  ): Promise<ProjectVerificationResponse> {
+    const response = await apiClient.post<ProjectVerificationResponse>(
+      `/admin/project-verifications/${encodeURIComponent(verificationId)}/recover-paid-booking`,
+      {
+        transactionId: data.transactionId,
+        reason: data.reason,
+      },
+      { signal }
+    );
+    return response.data;
   },
 };
 

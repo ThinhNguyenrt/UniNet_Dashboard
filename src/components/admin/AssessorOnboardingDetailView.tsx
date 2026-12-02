@@ -21,6 +21,9 @@ import {
   ContractUnavailableError,
   parseOnboardingActionError,
 } from '../../services/assessor-onboarding.service';
+import { adminManagementService } from '../../services/admin-management.service';
+import { useAdminManagement } from '../../context/admin-management-context';
+import { adminPermissions } from '../../types/admin-management';
 import { getApiErrorMessage } from '../../services/api';
 import {
   AssessorOnboardingStatus,
@@ -30,6 +33,7 @@ import {
   getMissingApproveRequirements,
 } from '../../types/assessor-onboarding';
 import type { AssessorOnboardingReviewResponse } from '../../types/assessor-onboarding';
+import { AssessorSpecializationsPanel } from './AssessorSpecializationsPanel';
 
 interface AssessorOnboardingDetailViewProps {
   detail: AssessorOnboardingReviewResponse;
@@ -84,6 +88,48 @@ export const AssessorOnboardingDetailView: React.FC<AssessorOnboardingDetailView
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [isLoadingPdf, setIsLoadingPdf] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
+
+  // Resolve UserProfiles.Id (profileId) from accountId for Activated / AwaitingPassword assessors
+  const access = useAdminManagement();
+  const [profileLookup, setProfileLookup] = useState<{
+    accountId: string;
+    profileId: string | null;
+  } | null>(null);
+
+  const canManageAssessorSpecs =
+    isAdmin &&
+    Boolean(detail.accountId) &&
+    (detail.status === AssessorOnboardingStatus.Activated ||
+      detail.status === AssessorOnboardingStatus.AwaitingPassword) &&
+    access.has(adminPermissions.staffManage) &&
+    access.has(adminPermissions.usersDetail);
+
+  useEffect(() => {
+    if (!canManageAssessorSpecs || !detail.accountId) return;
+
+    const targetAccountId = detail.accountId;
+    const controller = new AbortController();
+    void adminManagementService
+      .user(targetAccountId, controller.signal)
+      .then((userDetail) => {
+        if (!controller.signal.aborted) {
+          setProfileLookup({
+            accountId: targetAccountId,
+            profileId: userDetail.account?.profileId ?? null,
+          });
+        }
+      })
+      .catch(() => {
+        // Non-blocking: profileId lookup may fail if account isn't ready
+      });
+
+    return () => controller.abort();
+  }, [canManageAssessorSpecs, detail.accountId]);
+
+  const assessorProfileId =
+    canManageAssessorSpecs && profileLookup?.accountId === detail.accountId
+      ? profileLookup.profileId
+      : null;
 
   useEffect(() => {
     if (contractCooldown <= 0) return;
@@ -735,6 +781,13 @@ export const AssessorOnboardingDetailView: React.FC<AssessorOnboardingDetailView
           </div>
         </div>
       </div>
+
+      {/* Assessor Specializations Assignment (when account profileId is resolved) */}
+      {isAdmin &&
+        assessorProfileId &&
+        access.has(adminPermissions.staffManage) && (
+          <AssessorSpecializationsPanel key={assessorProfileId} userId={assessorProfileId} />
+        )}
 
       {/* Modal: PDF Viewer */}
       {isPdfModalOpen && (
