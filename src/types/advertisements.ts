@@ -113,3 +113,40 @@ export const isSafeHttpUrl = (url: string | null | undefined): boolean => {
     return false;
   }
 };
+// Enum khớp với C# backend:
+// RefundApproval: NotRequired = 0, Pending = 1, Approved = 2, Rejected = 3
+export type RefundApproval = 0 | 1 | 2 | 3;
+
+// PaymentStatus: Pending = 0, Success = 1, Failed = 2
+export type PaymentStatus = 0 | 1 | 2;
+
+export interface RefundTransaction {
+  id: string;
+  transactionId: string;
+  requestedByUserId?: string | null;
+  amount: number;
+  paymentProvider: string;
+  approval: RefundApproval;
+  status: PaymentStatus;
+  reason: string;
+  manualPayingAccount: string;
+  reviewReason?: string | null;
+  manualBankReference?: string | null;
+  requestedAt?: string | null;
+  reviewedAt?: string | null;
+  createdAt: string;
+}
+
+export interface RefundTransactionsResponse {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  items: RefundTransaction[];
+}
+
+export interface ReviewRefundRequest {
+  isApproved: boolean;
+  manualBankReference?: string | null;
+  reviewReason?: string | null;
+}
