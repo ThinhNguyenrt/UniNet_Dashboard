@@ -44,6 +44,7 @@ import { AccountVerificationDetailPage } from './pages/admin/AccountVerification
 import { AccountantStatisticsPage } from './pages/accountant/AccountantStatisticsPage';
 import { AccountantWithdrawalsPage } from './pages/accountant/AccountantWithdrawalsPage';
 import { AccountantSettingsPage } from './pages/accountant/AccountantSettingsPage';
+import { AccountantRefundsPage } from './pages/accountant/AccountantRefundsPage';
 import { getLastActivePath, setLastActivePath } from './utils/navigation-history';
 
 // Component tự động theo dõi và lưu lại route đang truy cập
@@ -126,6 +127,7 @@ export const App: React.FC = () => {
             {/* Tài chính & Kế toán */}
             <Route path="statistics" element={<AccountantStatisticsPage />} />
             <Route path="withdrawals" element={<AccountantWithdrawalsPage />} />
+            <Route path="refunds" element={<AccountantRefundsPage />} />
             <Route path="financial-settings" element={<AccountantSettingsPage />} />
             <Route path="revenue" element={<FinancePage />} />
             <Route path="finance" element={<FinancePage />} />
