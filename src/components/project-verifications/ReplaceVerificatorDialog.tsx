@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, RefreshCw, AlertCircle, Loader2, CheckCircle2, UserCheck, ShieldAlert } from 'lucide-react';
 import { adminAssignmentsService } from '../../services/admin-assignments.service';
 import type { SuitableVerificatorResponse, SuitableAssessorItem } from '../../types/admin-project-verifications';
-import { getApiErrorMessage } from '../../services/api';
+import { parseReplaceVerificatorError } from '../../utils/admin-verification-helpers';
 
 interface ReplaceVerificatorDialogProps {
   isOpen: boolean;
@@ -125,7 +125,7 @@ export const ReplaceVerificatorDialog: React.FC<ReplaceVerificatorDialogProps> =
       } catch (err: unknown) {
         if (!ignore && !controller.signal.aborted) {
           setErrorMessage(
-            getApiErrorMessage(
+            parseReplaceVerificatorError(
               err,
               'Không thể tải danh sách người thẩm định thay thế. Vui lòng thử lại.'
             )
@@ -190,7 +190,7 @@ export const ReplaceVerificatorDialog: React.FC<ReplaceVerificatorDialogProps> =
       }, 1000);
     } catch (err: unknown) {
       setErrorMessage(
-        getApiErrorMessage(
+        parseReplaceVerificatorError(
           err,
           'Thay thế người thẩm định thất bại. Phân công có thể đã hoàn thành hoặc người được chọn không còn khả dụng.'
         )

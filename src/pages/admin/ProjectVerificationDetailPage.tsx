@@ -889,11 +889,6 @@ export const ProjectVerificationDetailPage: React.FC = () => {
                               @{member.nickname}
                             </span>
                           )}
-                          {member.isLeader && (
-                            <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                              Trưởng nhóm
-                            </span>
-                          )}
                         </div>
 
                         <div className="flex items-center gap-2 flex-wrap text-[11px] text-slate-500">

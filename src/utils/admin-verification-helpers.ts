@@ -471,3 +471,284 @@ export function isBookingRecoveryEligible(
 
   return true;
 }
+
+export const BOOKING_NOT_CONFIRMED_ASSIGNMENT_MESSAGE =
+  'Chỉ có những booking được xác nhận thanh toán thành công mới có thể phân công.';
+
+export const VERIFICATOR_UNAVAILABLE_OR_INELIGIBLE_MESSAGE =
+  'Thẩm định viên không hoạt động, không đủ điều kiện hoặc đang bị trùng lịch.';
+
+export interface ParsedAssignVerificatorError {
+  message: string;
+  shouldResetPage?: boolean;
+  shouldRefreshAvailability?: boolean;
+}
+
+type AssignErrorPayload = ApiErrorResponse & {
+  detail?: string;
+};
+
+function extractAssignErrorDetails(error: unknown): {
+  status?: number;
+  code: string;
+  firstMessage: string;
+  combinedText: string;
+} {
+  if (!axios.isAxiosError(error)) {
+    return { code: '', firstMessage: '', combinedText: '' };
+  }
+
+  const status = error.response?.status;
+  const raw = error.response?.data as AssignErrorPayload | string | undefined;
+
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    return { status, code: '', firstMessage: trimmed, combinedText: trimmed };
+  }
+
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const code = typeof raw.code === 'string' ? raw.code.trim() : '';
+    const validationFirst =
+      raw.errors && typeof raw.errors === 'object'
+        ? Object.values(raw.errors).flat().find((item) => typeof item === 'string' && item.trim()) || ''
+        : '';
+    const candidates = [
+      typeof raw.message === 'string' ? raw.message.trim() : '',
+      typeof raw.detail === 'string' ? raw.detail.trim() : '',
+      typeof raw.error === 'string' ? raw.error.trim() : '',
+      validationFirst.trim(),
+      typeof raw.title === 'string' ? raw.title.trim() : '',
+    ].filter(Boolean);
+
+    const allValidationTexts =
+      raw.errors && typeof raw.errors === 'object'
+        ? Object.values(raw.errors).flat().filter((item): item is string => typeof item === 'string')
+        : [];
+
+    const combinedText = [code, ...candidates, ...allValidationTexts].filter(Boolean).join(' ');
+    return {
+      status,
+      code,
+      firstMessage: candidates[0] || '',
+      combinedText,
+    };
+  }
+
+  return { status, code: '', firstMessage: '', combinedText: '' };
+}
+
+export function translateAssignBookingErrorMessage(message: string): string {
+  if (/BOOKING_NOT_CONFIRMED|only a booking confirmed by payment can be assigned/i.test(message)) {
+    return BOOKING_NOT_CONFIRMED_ASSIGNMENT_MESSAGE;
+  }
+  if (/verificator is inactive,\s*ineligible or has a conflicting schedule/i.test(message)) {
+    return VERIFICATOR_UNAVAILABLE_OR_INELIGIBLE_MESSAGE;
+  }
+  return message;
+}
+
+export function parseReplaceVerificatorError(
+  error: unknown,
+  fallbackMessage: string
+): string {
+  if (!axios.isAxiosError(error)) {
+    if (error instanceof Error && error.message) {
+      return translateAssignBookingErrorMessage(error.message);
+    }
+    return fallbackMessage;
+  }
+
+  const { status, code, firstMessage, combinedText } = extractAssignErrorDetails(error);
+
+  if (
+    code === 'BOOKING_NOT_CONFIRMED' ||
+    /BOOKING_NOT_CONFIRMED|only a booking confirmed by payment can be assigned/i.test(combinedText)
+  ) {
+    return BOOKING_NOT_CONFIRMED_ASSIGNMENT_MESSAGE;
+  }
+
+  if (
+    /verificator is inactive,\s*ineligible or has a conflicting schedule/i.test(combinedText)
+  ) {
+    return VERIFICATOR_UNAVAILABLE_OR_INELIGIBLE_MESSAGE;
+  }
+
+  if (code === 'VERIFICATOR_UNAVAILABLE' || combinedText.includes('VERIFICATOR_UNAVAILABLE')) {
+    return VERIFICATOR_UNAVAILABLE_OR_INELIGIBLE_MESSAGE;
+  }
+
+  if (firstMessage) {
+    return translateAssignBookingErrorMessage(firstMessage);
+  }
+
+  if (status === 401) {
+    return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+  }
+  if (status === 403) {
+    return 'Bạn không có quyền thay thế người thẩm định.';
+  }
+  if (status === 404) {
+    return 'Không tìm thấy phân công hoặc hồ sơ thẩm định tương ứng.';
+  }
+  if (status !== undefined && status >= 500) {
+    return 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau ít phút.';
+  }
+  if (error.code === 'ECONNABORTED' || error.message.toLowerCase().includes('timeout')) {
+    return 'Kết nối tới máy chủ quá thời gian chờ (Timeout). Vui lòng thử lại.';
+  }
+  if (error.message === 'Network Error' || !error.response) {
+    return 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.';
+  }
+
+  return fallbackMessage;
+}
+
+export function parseAssignVerificatorError(
+  error: unknown,
+  phase: 'load' | 'submit'
+): ParsedAssignVerificatorError {
+  if (!axios.isAxiosError(error)) {
+    return {
+      message:
+        phase === 'load'
+          ? 'Lỗi kết nối khi tải danh sách chuyên gia thẩm định. Vui lòng thử lại.'
+          : 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại kết nối mạng.',
+    };
+  }
+
+  const { status, code, firstMessage, combinedText } = extractAssignErrorDetails(error);
+
+  if (
+    code === 'BOOKING_NOT_CONFIRMED' ||
+    /BOOKING_NOT_CONFIRMED|only a booking confirmed by payment can be assigned/i.test(combinedText)
+  ) {
+    return { message: BOOKING_NOT_CONFIRMED_ASSIGNMENT_MESSAGE };
+  }
+
+  if (/verificator is inactive,\s*ineligible or has a conflicting schedule/i.test(combinedText)) {
+    return {
+      message: VERIFICATOR_UNAVAILABLE_OR_INELIGIBLE_MESSAGE,
+      shouldRefreshAvailability: phase === 'submit',
+    };
+  }
+
+  if (code === 'PAYMENT_REQUIRED' || combinedText.includes('PAYMENT_REQUIRED')) {
+    return { message: 'Hồ sơ thẩm định chưa hoàn tất thanh toán phí thẩm định.' };
+  }
+
+  if (status === 409) {
+    if (
+      phase === 'submit' &&
+      (code === 'VERIFICATOR_UNAVAILABLE' || combinedText.includes('VERIFICATOR_UNAVAILABLE'))
+    ) {
+      return {
+        message: 'Chuyên gia được chọn không còn khả dụng cho lịch này. Vui lòng chọn chuyên gia khác.',
+        shouldRefreshAvailability: true,
+      };
+    }
+    if (
+      phase === 'load' &&
+      (code === 'SPECIALIZATION_REQUIRED' || combinedText.includes('SPECIALIZATION_REQUIRED'))
+    ) {
+      return {
+        message:
+          'Dự án chưa được gán chuyên ngành. Vui lòng bổ sung chuyên ngành cho dự án trước khi phân công.',
+      };
+    }
+    if (
+      phase === 'load' &&
+      (code === 'SPECIALIZATION_INACTIVE' || combinedText.includes('SPECIALIZATION_INACTIVE'))
+    ) {
+      return { message: 'Chuyên ngành của dự án hiện đang ngừng sử dụng.' };
+    }
+    if (
+      code === 'ASSIGNMENT_EXISTS' ||
+      code === 'ASSIGNMENT_CONFLICT' ||
+      combinedText.includes('ASSIGNMENT_EXISTS') ||
+      combinedText.includes('ASSIGNMENT_CONFLICT')
+    ) {
+      return {
+        message: 'Hồ sơ đã được phân công hoặc có xung đột phân công. Vui lòng tải lại dữ liệu.',
+      };
+    }
+    if (
+      code === 'INVALID_VERIFICATION_SCHEDULE' ||
+      combinedText.includes('INVALID_VERIFICATION_SCHEDULE')
+    ) {
+      return {
+        message: 'Lịch hẹn thẩm định không hợp lệ hoặc đã qua thời gian bắt đầu.',
+      };
+    }
+    if (code === 'VERIFICATION_LOCKED' || combinedText.includes('VERIFICATION_LOCKED')) {
+      return { message: 'Hồ sơ thẩm định hiện đang bị khóa xử lý.' };
+    }
+    if (code === 'REPORT_EXISTS' || combinedText.includes('REPORT_EXISTS')) {
+      return { message: 'Hồ sơ này đã có báo cáo thẩm định, không thể tạo phân công mới.' };
+    }
+
+    return {
+      message:
+        firstMessage ||
+        (phase === 'load'
+          ? 'Không thể tải danh sách chuyên gia phù hợp do xung đột nghiệp vụ.'
+          : 'Phân công không thành công do xung đột điều kiện nghiệp vụ.'),
+    };
+  }
+
+  if (status === 404) {
+    return {
+      message:
+        phase === 'load'
+          ? 'Dự án hoặc hồ sơ thẩm định không còn tồn tại trên hệ thống.'
+          : 'Hồ sơ thẩm định hoặc dự án không còn tồn tại trên hệ thống.',
+    };
+  }
+
+  if (status === 401) {
+    return {
+      message:
+        phase === 'load'
+          ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+          : 'Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.',
+    };
+  }
+
+  if (status === 403) {
+    return {
+      message:
+        phase === 'load'
+          ? 'Bạn không có quyền phân công thẩm định viên (yêu cầu quyền verification.evidence.review).'
+          : 'Bạn không có quyền phân công thẩm định (yêu cầu quyền verification.evidence.review).',
+    };
+  }
+
+  if (phase === 'load' && status === 400 && code === 'INVALID_PAGINATION') {
+    return {
+      message: 'Thông số phân trang không hợp lệ, vui lòng quay lại trang 1.',
+      shouldResetPage: true,
+    };
+  }
+
+  if (firstMessage) {
+    return { message: firstMessage };
+  }
+
+  if (status !== undefined && status >= 500) {
+    return { message: 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau ít phút.' };
+  }
+
+  if (error.code === 'ECONNABORTED' || error.message.toLowerCase().includes('timeout')) {
+    return { message: 'Kết nối tới máy chủ quá thời gian chờ (Timeout). Vui lòng thử lại.' };
+  }
+
+  if (error.message === 'Network Error' || !error.response) {
+    return { message: 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.' };
+  }
+
+  return {
+    message:
+      phase === 'load'
+        ? 'Không thể tải danh sách chuyên gia thẩm định phù hợp.'
+        : 'Lỗi kết nối máy chủ hoặc quá thời gian chờ. Vui lòng kiểm tra lại trạng thái trước khi gửi lại.',
+  };
+}
