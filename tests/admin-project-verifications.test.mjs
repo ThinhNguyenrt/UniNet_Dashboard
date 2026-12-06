@@ -10,6 +10,14 @@ import {
 } from '../src/types/admin-project-verifications.ts';
 import { roleNavigationConfig, isPathAllowedForRole } from '../src/data/navigation.ts';
 import { safeNotificationTarget } from '../src/utils/notification-targets.ts';
+import {
+  BOOKING_NOT_CONFIRMED_ASSIGNMENT_MESSAGE,
+  VERIFICATOR_UNAVAILABLE_OR_INELIGIBLE_MESSAGE,
+  parseAssignVerificatorError,
+  parseReplaceVerificatorError,
+  translateAssignBookingErrorMessage,
+} from '../src/utils/admin-verification-helpers.ts';
+import { AxiosError } from 'axios';
 
 test('ProjectVerificationStatus has 5 distinct outcomes matching backend enum', () => {
   assert.equal(ProjectVerificationStatus.Pending, 0);
@@ -246,6 +254,107 @@ test('UpdateProjectSpecializationDialog invokes updateProjectSpecialization with
   assert.match(dialogContent, /adminProjectVerificationsService\.updateProjectSpecialization/);
   assert.match(dialogContent, /projectId/);
   assert.match(dialogContent, /selectedSpecializationId/);
+});
+
+test('ProjectVerificationDetailPage hides amber Trưởng nhóm badge and keeps role text', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const detailPageContent = fs.readFileSync(
+    path.resolve('src/pages/admin/ProjectVerificationDetailPage.tsx'),
+    'utf-8'
+  );
+
+  assert.doesNotMatch(detailPageContent, /bg-amber-100 text-amber-800 border border-amber-200/);
+  assert.match(detailPageContent, /Vai trò:\s*<strong[^>]*>\{member\.role\}<\/strong>/);
+});
+
+test('parseAssignVerificatorError translates unconfirmed booking payment message to Vietnamese', () => {
+  const makeError = (status, data) =>
+    new AxiosError('Request failed', 'ERR_BAD_REQUEST', undefined, undefined, {
+      status,
+      statusText: 'Error',
+      headers: {},
+      config: {},
+      data,
+    });
+
+  const expected = 'Chỉ có những booking được xác nhận thanh toán thành công mới có thể phân công.';
+  assert.equal(BOOKING_NOT_CONFIRMED_ASSIGNMENT_MESSAGE, expected);
+
+  const payloads = [
+    [409, { message: 'Only a booking confirmed by payment can be assigned.' }],
+    [400, { message: 'Only a booking confirmed by payment can be assigned.' }],
+    [409, { code: 'BOOKING_NOT_CONFIRMED', message: 'Only a booking confirmed by payment can be assigned.' }],
+    [409, { detail: 'Only a booking confirmed by payment can be assigned.' }],
+    [400, 'Only a booking confirmed by payment can be assigned.'],
+  ];
+
+  for (const [status, data] of payloads) {
+    assert.equal(parseAssignVerificatorError(makeError(status, data), 'load').message, expected);
+    assert.equal(parseAssignVerificatorError(makeError(status, data), 'submit').message, expected);
+  }
+
+  assert.equal(
+    translateAssignBookingErrorMessage('Only a booking confirmed by payment can be assigned.'),
+    expected
+  );
+  assert.equal(
+    parseAssignVerificatorError(makeError(400, { code: 'INVALID_PAGINATION' }), 'load').shouldResetPage,
+    true
+  );
+  assert.equal(
+    parseAssignVerificatorError(makeError(409, { code: 'VERIFICATOR_UNAVAILABLE' }), 'submit')
+      .shouldRefreshAvailability,
+    true
+  );
+});
+
+test('AssignVerificatorDialog and ReplaceVerificatorDialog use Vietnamese booking error translation', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const assignDialogContent = fs.readFileSync(
+    path.resolve('src/components/project-verifications/AssignVerificatorDialog.tsx'),
+    'utf-8'
+  );
+  const replaceDialogContent = fs.readFileSync(
+    path.resolve('src/components/project-verifications/ReplaceVerificatorDialog.tsx'),
+    'utf-8'
+  );
+
+  assert.match(assignDialogContent, /parseAssignVerificatorError\(err,\s*'load'\)/);
+  assert.match(assignDialogContent, /parseAssignVerificatorError\(err,\s*'submit'\)/);
+  assert.match(replaceDialogContent, /parseReplaceVerificatorError/);
+});
+
+test('parseReplaceVerificatorError and parseAssignVerificatorError translate inactive/ineligible/conflicting schedule error', () => {
+  const makeError = (status, data) =>
+    new AxiosError('Request failed', 'ERR_BAD_REQUEST', undefined, undefined, {
+      status,
+      statusText: 'Error',
+      headers: {},
+      config: {},
+      data,
+    });
+
+  const expected = 'Thẩm định viên không hoạt động, không đủ điều kiện hoặc đang bị trùng lịch.';
+  assert.equal(VERIFICATOR_UNAVAILABLE_OR_INELIGIBLE_MESSAGE, expected);
+
+  const payloads = [
+    [409, { message: 'Verificator is inactive, ineligible or has a conflicting schedule.' }],
+    [400, { detail: 'Verificator is inactive, ineligible or has a conflicting schedule.' }],
+    [409, { code: 'VERIFICATOR_UNAVAILABLE', message: 'Verificator is inactive, ineligible or has a conflicting schedule.' }],
+    [400, 'Verificator is inactive, ineligible or has a conflicting schedule.'],
+  ];
+
+  for (const [status, data] of payloads) {
+    assert.equal(
+      parseReplaceVerificatorError(makeError(status, data), 'Fallback').trim(),
+      expected
+    );
+    const assignResult = parseAssignVerificatorError(makeError(status, data), 'submit');
+    assert.equal(assignResult.message, expected);
+    assert.equal(assignResult.shouldRefreshAvailability, true);
+  }
 });
 
 

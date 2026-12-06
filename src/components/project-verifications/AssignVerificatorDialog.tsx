@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
 import {
   X,
   UserCheck,
@@ -18,7 +17,7 @@ import type {
   SuitableAssessorsResponse,
   AssessorAvailabilityItem,
 } from '../../types/admin-project-verifications';
-import { getApiErrorMessage } from '../../services/api';
+import { parseAssignVerificatorError } from '../../utils/admin-verification-helpers';
 
 interface AssignVerificatorDialogProps {
   isOpen: boolean;
@@ -148,33 +147,10 @@ export const AssignVerificatorDialog: React.FC<AssignVerificatorDialogProps> = (
         }
       } catch (err: unknown) {
         if (!controller.signal.aborted) {
-          if (axios.isAxiosError(err)) {
-            const status = err.response?.status;
-            const data = err.response?.data as { code?: string; message?: string } | undefined;
-            const code = data?.code || '';
-
-            if (status === 409) {
-              if (code === 'SPECIALIZATION_REQUIRED' || data?.message?.includes('SPECIALIZATION_REQUIRED')) {
-                setErrorMessage('Dự án chưa được gán chuyên ngành. Vui lòng bổ sung chuyên ngành cho dự án trước khi phân công.');
-              } else if (code === 'SPECIALIZATION_INACTIVE' || data?.message?.includes('SPECIALIZATION_INACTIVE')) {
-                setErrorMessage('Chuyên ngành của dự án hiện đang ngừng sử dụng.');
-              } else {
-                setErrorMessage(data?.message || 'Không thể tải danh sách chuyên gia phù hợp do xung đột nghiệp vụ.');
-              }
-            } else if (status === 404) {
-              setErrorMessage('Dự án hoặc hồ sơ thẩm định không còn tồn tại trên hệ thống.');
-            } else if (status === 401) {
-              setErrorMessage('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
-            } else if (status === 403) {
-              setErrorMessage('Bạn không có quyền phân công thẩm định viên (yêu cầu quyền verification.evidence.review).');
-            } else if (status === 400 && code === 'INVALID_PAGINATION') {
-              setErrorMessage('Thông số phân trang không hợp lệ, vui lòng quay lại trang 1.');
-              setSuitablePage(1);
-            } else {
-              setErrorMessage(getApiErrorMessage(err, 'Không thể tải danh sách chuyên gia thẩm định phù hợp.'));
-            }
-          } else {
-            setErrorMessage('Lỗi kết nối khi tải danh sách chuyên gia thẩm định. Vui lòng thử lại.');
+          const parsed = parseAssignVerificatorError(err, 'load');
+          setErrorMessage(parsed.message);
+          if (parsed.shouldResetPage) {
+            setSuitablePage(1);
           }
           setIsLoading(false);
         }
@@ -247,51 +223,13 @@ export const AssignVerificatorDialog: React.FC<AssignVerificatorDialogProps> = (
         handleClose();
       }, 1200);
     } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        const status = err.response?.status;
-        const data = err.response?.data as { code?: string; message?: string } | undefined;
-        const code = data?.code || '';
-        const msg = data?.message || '';
-
-        if (status === 409) {
-          if (code === 'VERIFICATOR_UNAVAILABLE' || msg.includes('VERIFICATOR_UNAVAILABLE')) {
-            setErrorMessage('Chuyên gia được chọn không còn khả dụng cho lịch này. Vui lòng chọn chuyên gia khác.');
-            setSelectedUserId('');
-            // Reload availability to get fresh availability
-            adminAssignmentsService.getAvailability(projectVerificationId).then((fresh) => {
-              setAvailabilityList(fresh);
-            });
-          } else if (
-            code === 'ASSIGNMENT_EXISTS' ||
-            code === 'ASSIGNMENT_CONFLICT' ||
-            msg.includes('ASSIGNMENT_EXISTS') ||
-            msg.includes('ASSIGNMENT_CONFLICT')
-          ) {
-            setErrorMessage('Hồ sơ đã được phân công hoặc có xung đột phân công. Vui lòng tải lại dữ liệu.');
-          } else if (code === 'BOOKING_NOT_CONFIRMED' || msg.includes('BOOKING_NOT_CONFIRMED')) {
-            setErrorMessage('Lịch hẹn thẩm định chưa được xác nhận thanh toán.');
-          } else if (code === 'PAYMENT_REQUIRED' || msg.includes('PAYMENT_REQUIRED')) {
-            setErrorMessage('Hồ sơ thẩm định chưa hoàn tất thanh toán phí thẩm định.');
-          } else if (code === 'INVALID_VERIFICATION_SCHEDULE' || msg.includes('INVALID_VERIFICATION_SCHEDULE')) {
-            setErrorMessage('Lịch hẹn thẩm định không hợp lệ hoặc đã qua thời gian bắt đầu.');
-          } else if (code === 'VERIFICATION_LOCKED' || msg.includes('VERIFICATION_LOCKED')) {
-            setErrorMessage('Hồ sơ thẩm định hiện đang bị khóa xử lý.');
-          } else if (code === 'REPORT_EXISTS' || msg.includes('REPORT_EXISTS')) {
-            setErrorMessage('Hồ sơ này đã có báo cáo thẩm định, không thể tạo phân công mới.');
-          } else {
-            setErrorMessage(msg || 'Phân công không thành công do xung đột điều kiện nghiệp vụ.');
-          }
-        } else if (status === 404) {
-          setErrorMessage('Hồ sơ thẩm định hoặc dự án không còn tồn tại trên hệ thống.');
-        } else if (status === 401) {
-          setErrorMessage('Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.');
-        } else if (status === 403) {
-          setErrorMessage('Bạn không có quyền phân công thẩm định (yêu cầu quyền verification.evidence.review).');
-        } else {
-          setErrorMessage(getApiErrorMessage(err, 'Lỗi kết nối máy chủ hoặc quá thời gian chờ. Vui lòng kiểm tra lại trạng thái trước khi gửi lại.'));
-        }
-      } else {
-        setErrorMessage('Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại kết nối mạng.');
+      const parsed = parseAssignVerificatorError(err, 'submit');
+      setErrorMessage(parsed.message);
+      if (parsed.shouldRefreshAvailability) {
+        setSelectedUserId('');
+        adminAssignmentsService.getAvailability(projectVerificationId).then((fresh) => {
+          setAvailabilityList(fresh);
+        });
       }
     } finally {
       setIsSubmitting(false);
