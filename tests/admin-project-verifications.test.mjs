@@ -16,6 +16,7 @@ import {
   parseAssignVerificatorError,
   parseReplaceVerificatorError,
   translateAssignBookingErrorMessage,
+  formatCriterionWeight,
 } from '../src/utils/admin-verification-helpers.ts';
 import { AxiosError } from 'axios';
 
@@ -355,6 +356,38 @@ test('parseReplaceVerificatorError and parseAssignVerificatorError translate ina
     assert.equal(assignResult.message, expected);
     assert.equal(assignResult.shouldRefreshAvailability, true);
   }
+});
+
+test('formatCriterionWeight handles both percentage weights (0-100) and fractional weights (0-1)', async () => {
+  // Backend percentage scale (like 10, 15, 20, 5) must NOT be multiplied by 100
+  const percentWeights = [10, 15, 20, 20, 15, 10, 5, 5];
+  assert.deepEqual(
+    percentWeights.map((w) => formatCriterionWeight(w, percentWeights)),
+    ['10%', '15%', '20%', '20%', '15%', '10%', '5%', '5%']
+  );
+
+  // Fractional scale (0..1 summing to 1) converts cleanly to percent
+  const fractionalWeights = [0.1, 0.15, 0.2, 0.2, 0.15, 0.1, 0.05, 0.05];
+  assert.deepEqual(
+    fractionalWeights.map((w) => formatCriterionWeight(w, fractionalWeights)),
+    ['10%', '15%', '20%', '20%', '15%', '10%', '5%', '5%']
+  );
+
+  // Small 1% weight inside a 100-sum rubric stays 1%
+  assert.equal(formatCriterionWeight(1, [1, 19, 80]), '1%');
+  // Zero and missing weights
+  assert.equal(formatCriterionWeight(0, percentWeights), '0%');
+  assert.equal(formatCriterionWeight(null, percentWeights), '—');
+  assert.equal(formatCriterionWeight(undefined, percentWeights), '—');
+
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const reportContent = fs.readFileSync(
+    path.resolve('src/components/project-verifications/VerificationReportView.tsx'),
+    'utf-8'
+  );
+  assert.match(reportContent, /formatCriterionWeight/);
+  assert.doesNotMatch(reportContent, /criterion\.weight \* 100/);
 });
 
 

@@ -17,6 +17,7 @@ import {
   projectVerificationStatusLabels,
   projectVerificationStatusStyles,
 } from '../../types/admin-project-verifications';
+import { formatCriterionWeight } from '../../utils/admin-verification-helpers';
 
 interface VerificationReportViewProps {
   reports: VerificationReportResponse[];
@@ -61,9 +62,9 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
     projectVerificationStatusStyles[ProjectVerificationStatus.Pending];
 
   // Helper map rubric descriptions
-  const criteriaMap = new Map(
-    (rubricSnapshot?.criteria || assessment?.rubric?.criteria || []).map((c) => [c.code, c])
-  );
+  const rubricCriteria = rubricSnapshot?.criteria || assessment?.rubric?.criteria || [];
+  const allCriteriaWeights = rubricCriteria.map((c) => c.weight);
+  const criteriaMap = new Map(rubricCriteria.map((c) => [c.code, c]));
   const conditionsMap = new Map(
     (rubricSnapshot?.conditions || assessment?.rubric?.conditions || []).map((c) => [c.code, c])
   );
@@ -208,7 +209,7 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
                         </span>
                       </td>
                       <td className="py-3 px-3 text-center text-slate-600 font-medium">
-                        {criterion?.weight ? `${(criterion.weight * 100).toFixed(0)}%` : '—'}
+                        {formatCriterionWeight(criterion?.weight, allCriteriaWeights)}
                       </td>
                       <td className="py-3 px-3 text-center">
                         {isNullScore ? (

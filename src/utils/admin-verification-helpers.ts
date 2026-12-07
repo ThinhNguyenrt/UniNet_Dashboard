@@ -752,3 +752,26 @@ export function parseAssignVerificatorError(
         : 'Lỗi kết nối máy chủ hoặc quá thời gian chờ. Vui lòng kiểm tra lại trạng thái trước khi gửi lại.',
   };
 }
+
+export function formatCriterionWeight(
+  weight: number | null | undefined,
+  allWeights?: Array<number | null | undefined>
+): string {
+  if (weight === null || weight === undefined || typeof weight !== 'number' || Number.isNaN(weight)) {
+    return '—';
+  }
+
+  const validWeights = (allWeights || []).filter(
+    (w): w is number => typeof w === 'number' && !Number.isNaN(w) && w > 0
+  );
+
+  const isFractionalScale =
+    validWeights.length > 0
+      ? validWeights.every((w) => w <= 1) &&
+        validWeights.reduce((sum, w) => sum + w, 0) <= 1.01
+      : weight > 0 && weight < 1;
+
+  const percent = isFractionalScale ? weight * 100 : weight;
+  const rounded = Number(percent.toFixed(2));
+  return `${rounded}%`;
+}
