@@ -784,7 +784,7 @@ export const AdvertisementsPage: React.FC = () => {
 
       {/* Confirmation Modal: Approve */}
       {isApproveConfirmOpen && selectedCampaign && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
             <div className="w-10 h-10 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center">
               <CheckCircle2 className="w-5 h-5" />
@@ -832,7 +832,7 @@ export const AdvertisementsPage: React.FC = () => {
 
       {/* Confirmation Modal: Reject with Required Reason */}
       {isRejectModalOpen && selectedCampaign && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
             <div className="w-10 h-10 bg-rose-50 text-rose-600 rounded-full flex items-center justify-center">
               <XCircle className="w-5 h-5" />
