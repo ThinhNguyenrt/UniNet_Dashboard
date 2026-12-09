@@ -9,7 +9,6 @@ import {
   UserCheck,
   Megaphone,
   Award,
-  FolderKanban,
   MessageSquare,
   AlertTriangle,
   GraduationCap,
@@ -125,14 +124,6 @@ export const roleNavigationConfig: Record<UserRole, NavigationItem[]> = {
 
     // Section: KIỂM DUYỆT
     {
-      id: "admin-project-moderation",
-      label: "Kiểm duyệt dự án",
-      path: "/admin/project-moderation",
-      icon: FolderKanban,
-      section: "KIỂM DUYỆT",
-      sectionIcon: ShieldCheck,
-    },
-    {
       id: "admin-community-posts",
       label: "Kiểm duyệt cộng đồng",
       path: "/admin/community-posts",
@@ -237,14 +228,6 @@ export const roleNavigationConfig: Record<UserRole, NavigationItem[]> = {
   // 3. Kiểm duyệt viên (Moderator)
   moderator: [
     {
-      id: "moderator-projects",
-      label: "Kiểm duyệt dự án",
-      path: "/moderator/projects",
-      icon: FolderKanban,
-      section: "KIỂM DUYỆT",
-      sectionIcon: CheckSquare,
-    },
-    {
       id: "moderator-community-posts",
       label: "Kiểm duyệt cộng đồng",
       path: "/moderator/community-posts",
@@ -310,16 +293,28 @@ export const roleNavigationConfig: Record<UserRole, NavigationItem[]> = {
 // Route mặc định khi đăng nhập theo vai trò
 export const roleDefaultRoutes: Record<UserRole, string> = {
   admin: "/admin/users",
-  moderator: "/moderator/projects",
+  moderator: "/moderator/community-posts",
   verifier: "/verifier/student-verifications",
   accountant: "/accountant/statistics",
 };
+
+const removedModerationPaths = [
+  "/admin/project-moderation",
+  "/moderator/projects",
+];
 
 /**
  * Kiểm tra xem một đường dẫn có hợp lệ và người dùng thuộc vai trò này có quyền truy cập không.
  */
 export const isPathAllowedForRole = (path: string, role: UserRole): boolean => {
   if (!path || path === "/" || path === "/login" || path === "/unauthorized") {
+    return false;
+  }
+  if (
+    removedModerationPaths.some(
+      (removed) => path === removed || path.startsWith(`${removed}/`),
+    )
+  ) {
     return false;
   }
   // Tuyến đường phải bắt đầu bằng phân vùng tương ứng với role (vd: /moderator/...)

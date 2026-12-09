@@ -4,7 +4,10 @@ import { adminSpecializationService } from '../../services/admin-specialization.
 import { adminProjectVerificationsService } from '../../services/admin-project-verifications.service';
 import type { SuitableAssessorSpecialization } from '../../types/admin-project-verifications';
 import type { Specialization } from '../../types/specialization';
-import { getApiErrorMessage } from '../../services/api';
+import {
+  parseProjectSpecializationError,
+  SPECIALIZATION_ERROR_MESSAGES,
+} from '../../utils/admin-verification-helpers';
 
 interface UpdateProjectSpecializationDialogProps {
   isOpen: boolean;
@@ -75,12 +78,7 @@ export const UpdateProjectSpecializationDialog: React.FC<UpdateProjectSpecializa
         }
       } catch (err: unknown) {
         if (!ignore && !controller.signal.aborted) {
-          setErrorMessage(
-            getApiErrorMessage(
-              err,
-              'Không thể tải danh mục chuyên ngành. Vui lòng thử lại.'
-            )
-          );
+          setErrorMessage(parseProjectSpecializationError(err, 'load').message);
           setIsLoading(false);
         }
       }
@@ -119,7 +117,7 @@ export const UpdateProjectSpecializationDialog: React.FC<UpdateProjectSpecializa
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSpecializationId) {
-      setErrorMessage('Vui lòng chọn một chuyên ngành cho dự án.');
+      setErrorMessage(SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_REQUIRED);
       return;
     }
 
@@ -145,21 +143,7 @@ export const UpdateProjectSpecializationDialog: React.FC<UpdateProjectSpecializa
         handleClose();
       }, 1000);
     } catch (err: unknown) {
-      const apiMessage = getApiErrorMessage(
-        err,
-        'Cập nhật chuyên ngành dự án thất bại. Vui lòng kiểm tra lại kết nối hoặc quyền truy cập.'
-      );
-      if (
-        apiMessage
-          .toLowerCase()
-          .includes('specialization cannot change after a verification request exists')
-      ) {
-        setErrorMessage(
-          'Chuyên ngành của dự án không thể thay đổi sau khi đã có yêu cầu thẩm định.'
-        );
-      } else {
-        setErrorMessage(apiMessage);
-      }
+      setErrorMessage(parseProjectSpecializationError(err, 'save').message);
     } finally {
       setIsSubmitting(false);
     }

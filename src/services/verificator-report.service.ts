@@ -12,8 +12,9 @@ export const REPORT_ERROR_MESSAGES: Record<string, string> = {
   VERIFICATION_LOCKED: 'Hồ sơ xác minh dự án đã được chốt kết quả thẩm định hoặc đã bị hủy.',
   MEETING_NOT_COMPLETED: 'Buổi họp thẩm định trực tuyến cần phải bắt đầu và kết thúc trước khi bạn có thể nộp báo cáo.',
   REPORT_CONFLICT: 'Dữ liệu báo cáo bị xung đột hoặc đã được nộp đồng thời bởi thao tác khác. Vui lòng làm mới dữ liệu.',
-  FORBIDDEN: 'Bạn không có quyền nộp hoặc xem báo cáo của phân công này.',
-  ASSIGNMENT_NOT_FOUND: 'Không tìm thấy thông tin phân công tương ứng.',
+  UNAUTHORIZED: 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.',
+  FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
+  ASSIGNMENT_NOT_FOUND: 'Không tìm thấy lượt phân công thẩm định.',
 };
 
 /**
@@ -24,13 +25,20 @@ export const parseReportErrorMessage = (
   fallback = 'Đã có lỗi xảy ra khi xử lý báo cáo thẩm định. Vui lòng thử lại.'
 ): string => {
   if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
     const data = error.response?.data;
+    const code =
+      data && typeof data === 'object'
+        ? (data as { code?: string; error?: string }).code || (data as { error?: string }).error
+        : undefined;
+    console.error('[UniNet API Error]', { context: 'verificator-report', status, code });
+    if (code && typeof code === 'string' && REPORT_ERROR_MESSAGES[code]) {
+      return REPORT_ERROR_MESSAGES[code];
+    }
+    if (status === 401) return REPORT_ERROR_MESSAGES.UNAUTHORIZED;
+    if (status === 403) return REPORT_ERROR_MESSAGES.FORBIDDEN;
+    if (status === 404) return REPORT_ERROR_MESSAGES.ASSIGNMENT_NOT_FOUND;
     if (data && typeof data === 'object') {
-      const code = (data as { code?: string; error?: string }).code || (data as { error?: string }).error;
-      if (code && typeof code === 'string' && REPORT_ERROR_MESSAGES[code]) {
-        return REPORT_ERROR_MESSAGES[code];
-      }
-
       // Xử lý lỗi validation từ ASP.NET ProblemDetails
       const errors = (data as { errors?: Record<string, string[]> }).errors;
       if (errors && typeof errors === 'object') {

@@ -136,7 +136,7 @@ test('parseAssessorSpecializationError maps documented HTTP and network errors',
     parseAssessorSpecializationError(
       makeAxiosError(400, { code: 'INVALID_SPECIALIZATION', message: 'Provide at most 30 valid specialization IDs.' })
     ).message,
-    'Chọn tối đa 30 chuyên ngành hợp lệ và đang hoạt động.'
+    'Vui lòng chọn tối đa 30 chuyên ngành đang hoạt động.'
   );
   assert.equal(
     parseAssessorSpecializationError(
@@ -147,12 +147,12 @@ test('parseAssessorSpecializationError maps documented HTTP and network errors',
   const conflict = parseAssessorSpecializationError(
     makeAxiosError(409, { code: 'SPECIALIZATION_CONFLICT', message: 'Specializations changed concurrently.' })
   );
-  assert.equal(conflict.message, 'Danh sách chuyên ngành vừa thay đổi. Vui lòng tải lại và chọn lại.');
+  assert.equal(conflict.message, 'Dữ liệu vừa được cập nhật. Vui lòng tải lại danh sách và thử lại.');
   assert.equal(conflict.isConflict, true);
 
   assert.equal(
     parseAssessorSpecializationError(makeAxiosError(401, undefined)).message,
-    'Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.'
+    'Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.'
   );
   assert.equal(
     parseAssessorSpecializationError(makeAxiosError(403, undefined)).message,

@@ -1,9 +1,9 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, Link } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { DashboardLayout } from './components/layout/DashboardLayout';
-import { isPathAllowedForRole } from './data/navigation';
+import { isPathAllowedForRole, roleDefaultRoutes } from './data/navigation';
 
 // Pages
 import { LoginPage } from './pages/LoginPage';
@@ -23,7 +23,6 @@ import { AssessorOnboardingsPage } from './pages/admin/AssessorOnboardingsPage';
 import { AssessorOnboardingDetailPage } from './pages/admin/AssessorOnboardingDetailPage';
 
 // Moderator Pages
-import { ModeratorProjectsPage } from './pages/moderator/ProjectsPage';
 import { JobPostingsPage } from './pages/moderator/JobPostingsPage';
 import { CareerProfilesPage } from './pages/moderator/CareerProfilesPage';
 import { CommunityPostsPage } from './pages/moderator/CommunityPostsPage';
@@ -84,6 +83,31 @@ const RootRedirect: React.FC = () => {
   return <Navigate to={getLastActivePath(currentUser.role)} replace />;
 };
 
+// Thông báo khi người dùng mở URL cũ của chức năng Kiểm duyệt dự án đã gỡ bỏ
+const RemovedProjectModerationNotice: React.FC = () => {
+  const { currentUser } = useAuth();
+  const fallbackRoute = currentUser ? roleDefaultRoutes[currentUser.role] : '/';
+
+  return (
+    <div className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs space-y-4">
+      <h1 className="text-lg font-bold text-slate-900">
+        Chức năng kiểm duyệt dự án đã được gỡ bỏ.
+      </h1>
+      <p className="text-sm text-slate-500">
+        Vui lòng quay lại trang tổng quan hoặc sử dụng mục Thẩm định dự án nếu cần xử lý hồ sơ thẩm định.
+      </p>
+      <div className="pt-2">
+        <Link
+          to={fallbackRoute}
+          className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition-colors"
+        >
+          Quay lại trang tổng quan
+        </Link>
+      </div>
+    </div>
+  );
+};
+
 export const App: React.FC = () => {
   return (
     <BrowserRouter>
@@ -114,7 +138,7 @@ export const App: React.FC = () => {
             <Route path="partner-verifications/:id" element={<AccountVerificationDetailPage kind="partner" />} />
 
             {/* Kiểm duyệt */}
-            <Route path="project-moderation" element={<ModeratorProjectsPage />} />
+            <Route path="project-moderation/*" element={<RemovedProjectModerationNotice />} />
             <Route path="community-posts" element={<CommunityPostsPage />} />
             <Route path="complaints" element={<ComplaintsPage />} />
             <Route path="complaints/:reportId" element={<ComplaintDetailPage />} />
@@ -153,8 +177,8 @@ export const App: React.FC = () => {
               </ProtectedRoute>
             }
           >
-            <Route index element={<Navigate to="/moderator/projects" replace />} />
-            <Route path="projects" element={<ModeratorProjectsPage />} />
+            <Route index element={<Navigate to="/moderator/community-posts" replace />} />
+            <Route path="projects/*" element={<RemovedProjectModerationNotice />} />
             <Route path="community-posts" element={<CommunityPostsPage />} />
             <Route path="complaints" element={<ComplaintsPage />} />
             <Route path="complaints/:reportId" element={<ComplaintDetailPage />} />

@@ -47,5 +47,5 @@ function permissionWithinRole(role: number, permission: string) {
   if (permission === 'verification.evidence.review') return role === 2;
   if (['verification.student.review', 'verification.partner.review'].includes(permission)) return role === 3;
   if (['users.view', 'users.detail'].includes(permission)) return role === 3 || role === 4;
-  return role === 4 && ['project.review', 'recruitment.review', 'community.review', 'users.lock', 'users.unlock'].includes(permission);
+  return role === 4 && ['recruitment.review', 'community.review', 'users.lock', 'users.unlock'].includes(permission);
 }
