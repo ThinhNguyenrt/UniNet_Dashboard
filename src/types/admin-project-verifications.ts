@@ -590,6 +590,18 @@ export interface AssignmentAssigneeResponse {
   nickname?: string | null;
 }
 
+export interface ProjectDetailAttachment {
+  name: string;
+  type?: string | null;
+  url: string;
+}
+
+export interface ProjectDetailsData {
+  documents?: ProjectDetailAttachment[] | null;
+  media?: ProjectDetailAttachment[] | null;
+  [key: string]: unknown;
+}
+
 export interface VerificationProjectResponse {
   id: string;
   title: string;
@@ -605,6 +617,7 @@ export interface VerificationProjectResponse {
   leaderId?: string | null;
   ownerUserId?: string | null;
   leader?: ProjectLeaderInfo | null;
+  details?: ProjectDetailsData | null;
   externalDetails?: ExternalProjectDraftData | null;
   skills?: ProjectSkillInfo[];
   members?: ProjectMemberInfo[];

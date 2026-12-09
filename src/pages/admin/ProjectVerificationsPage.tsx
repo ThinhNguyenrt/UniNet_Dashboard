@@ -25,7 +25,9 @@ import {
   verificationBookingStatusLabels,
   verificationBookingStatusStyles,
 } from '../../types/admin-project-verifications';
+import axios from 'axios';
 import { getApiErrorMessage } from '../../services/api';
+import { SPECIALIZATION_ERROR_MESSAGES } from '../../utils/admin-verification-helpers';
 
 type TabMode = 'all' | 'pending' | 'overdue';
 
@@ -108,6 +110,26 @@ export const ProjectVerificationsPage: React.FC = () => {
         }
       } catch (err: unknown) {
         if (!ignore && !controller.signal.aborted) {
+          if (axios.isAxiosError(err)) {
+            const status = err.response?.status;
+            const code = (err.response?.data as { code?: string } | undefined)?.code?.trim() || '';
+            if (code === 'UNAUTHORIZED' || status === 401) {
+              setErrorMessage(SPECIALIZATION_ERROR_MESSAGES.UNAUTHORIZED);
+              setIsLoading(false);
+              return;
+            }
+            if (code === 'FORBIDDEN' || status === 403) {
+              setErrorMessage(SPECIALIZATION_ERROR_MESSAGES.FORBIDDEN);
+              setIsLoading(false);
+              return;
+            }
+            if (code === 'INVALID_PAGINATION') {
+              setErrorMessage(SPECIALIZATION_ERROR_MESSAGES.INVALID_PAGINATION);
+              setCurrentPage(1);
+              setIsLoading(false);
+              return;
+            }
+          }
           setErrorMessage(
             getApiErrorMessage(
               err,

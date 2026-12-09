@@ -63,6 +63,62 @@ export function translatePaymentDiagnostic(
   return normalized;
 }
 
+export const SAVE_FAILED_FALLBACK_MESSAGE =
+  'Không lưu được thay đổi. Vui lòng thử lại.';
+
+export const SPECIALIZATION_ERROR_MESSAGES = {
+  SPECIALIZATION_IN_USE:
+    'Không thể ngưng hoạt động chuyên ngành vì chuyên ngành này có thẩm định viên hoặc có dự án đã được phân công thẩm định viên.',
+  SPECIALIZATION_CONFLICT:
+    'Dữ liệu vừa được cập nhật. Vui lòng tải lại danh sách và thử lại.',
+  CONCURRENT_MODIFICATION:
+    'Dữ liệu vừa được cập nhật. Vui lòng tải lại danh sách và thử lại.',
+  SPECIALIZATION_NOT_FOUND:
+    'Không tìm thấy chuyên ngành. Vui lòng tải lại danh sách.',
+  SPECIALIZATION_CODE_EXISTS:
+    'Mã chuyên ngành đã tồn tại. Vui lòng nhập mã khác.',
+  INVALID_SPECIALIZATION_CATALOG:
+    'Mã chuyên ngành phải có từ 1 đến 100 ký tự, chỉ gồm chữ cái A–Z, chữ số và dấu gạch dưới. Tên chuyên ngành phải có từ 1 đến 255 ký tự.',
+  INVALID_SPECIALIZATION_ASSESSOR:
+    'Vui lòng chọn tối đa 30 chuyên ngành đang hoạt động.',
+  INVALID_SPECIALIZATION_PROJECT:
+    'Vui lòng chọn một chuyên ngành đang hoạt động.',
+  SPECIALIZATION_REQUIRED:
+    'Vui lòng chọn chuyên ngành cho dự án.',
+  SPECIALIZATION_INACTIVE:
+    'Chuyên ngành của dự án đã ngưng hoạt động.',
+  SPECIALIZATION_LOCKED:
+    'Không thể đổi chuyên ngành sau khi dự án đã có yêu cầu thẩm định.',
+  ASSESSOR_NOT_FOUND:
+    'Không tìm thấy hồ sơ thẩm định viên.',
+  PROJECT_NOT_FOUND:
+    'Không tìm thấy dự án.',
+  INVALID_PAGINATION:
+    'Số trang phải lớn hơn 0 và số bản ghi mỗi trang phải từ 1 đến 100.',
+  ASSIGNMENT_NOT_FOUND:
+    'Không tìm thấy lượt phân công thẩm định.',
+  UNAUTHORIZED:
+    'Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.',
+  FORBIDDEN:
+    'Bạn không có quyền thực hiện thao tác này.',
+} as const;
+
+function logTechnicalApiError(
+  context: string,
+  status?: number,
+  code?: string,
+  rawMessage?: string
+): void {
+  if (status !== undefined || code || rawMessage) {
+    console.error('[UniNet API Error]', {
+      context,
+      status,
+      code: code || undefined,
+      message: rawMessage || undefined,
+    });
+  }
+}
+
 function isNetworkTimeoutOrServerError(error: unknown): boolean {
   if (!axios.isAxiosError(error)) {
     return false;
@@ -103,16 +159,449 @@ function hasValidationFieldError(
 
 export interface ParsedMutationError {
   message: string;
+  code?: string;
+  status?: number;
   isConflict: boolean;
+  isNotFound?: boolean;
+  isInUse?: boolean;
   isUncertain: boolean;
   isInvalidReason: boolean;
   isAuthError: boolean;
+}
+
+export function parseSpecializationCatalogError(
+  error: unknown,
+  operation: 'load' | 'create' | 'update' | 'deactivate' | 'activate' = 'update'
+): ParsedMutationError {
+  const isSave = operation !== 'load';
+  const fallbackMessage = isSave
+    ? SAVE_FAILED_FALLBACK_MESSAGE
+    : 'Không thể tải danh mục chuyên ngành. Vui lòng thử lại.';
+
+  if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
+    const body = extractApiErrorBody(error);
+    const code = typeof body?.code === 'string' ? body.code.trim() : '';
+    const rawMessage = typeof body?.message === 'string' ? body.message.trim() : '';
+
+    logTechnicalApiError(`specialization-catalog:${operation}`, status, code, rawMessage || error.message);
+
+    if (code === 'UNAUTHORIZED' || status === 401) {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.UNAUTHORIZED,
+        code: code || undefined,
+        status,
+        isConflict: false,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: true,
+      };
+    }
+
+    if (code === 'FORBIDDEN' || status === 403) {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.FORBIDDEN,
+        code: code || undefined,
+        status,
+        isConflict: false,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: true,
+      };
+    }
+
+    if (code === 'SPECIALIZATION_IN_USE') {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_IN_USE,
+        code,
+        status,
+        isConflict: false,
+        isInUse: true,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    if (code === 'SPECIALIZATION_CONFLICT' || code === 'CONCURRENT_MODIFICATION') {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_CONFLICT,
+        code,
+        status,
+        isConflict: true,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    if (code === 'SPECIALIZATION_NOT_FOUND') {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_NOT_FOUND,
+        code,
+        status,
+        isConflict: false,
+        isNotFound: true,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    if (code === 'SPECIALIZATION_CODE_EXISTS') {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_CODE_EXISTS,
+        code,
+        status,
+        isConflict: false,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    if (code === 'INVALID_SPECIALIZATION') {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.INVALID_SPECIALIZATION_CATALOG,
+        code,
+        status,
+        isConflict: false,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    if (code === 'INVALID_PAGINATION') {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.INVALID_PAGINATION,
+        code,
+        status,
+        isConflict: false,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    // Fallback theo HTTP status khi thiếu mã
+    if (status === 404) {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_NOT_FOUND,
+        code: code || undefined,
+        status,
+        isConflict: false,
+        isNotFound: true,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    if (status === 409) {
+      if (operation === 'deactivate') {
+        return {
+          message: SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_CONFLICT,
+          code: code || undefined,
+          status,
+          isConflict: true,
+          isUncertain: false,
+          isInvalidReason: false,
+          isAuthError: false,
+        };
+      }
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_CONFLICT,
+        code: code || undefined,
+        status,
+        isConflict: true,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    if (status === 400) {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.INVALID_SPECIALIZATION_CATALOG,
+        code: code || undefined,
+        status,
+        isConflict: false,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+  } else if (error instanceof Error) {
+    logTechnicalApiError(`specialization-catalog:${operation}`, undefined, undefined, error.message);
+  }
+
+  return {
+    message: fallbackMessage,
+    isConflict: false,
+    isUncertain: false,
+    isInvalidReason: false,
+    isAuthError: false,
+  };
+}
+
+export function parseProjectSpecializationError(
+  error: unknown,
+  operation: 'load' | 'save' = 'save'
+): ParsedMutationError {
+  const fallbackMessage =
+    operation === 'save'
+      ? SAVE_FAILED_FALLBACK_MESSAGE
+      : 'Không thể tải danh mục chuyên ngành. Vui lòng thử lại.';
+
+  if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
+    const body = extractApiErrorBody(error);
+    const code = typeof body?.code === 'string' ? body.code.trim() : '';
+    const rawMessage = typeof body?.message === 'string' ? body.message.trim() : '';
+
+    logTechnicalApiError(`project-specialization:${operation}`, status, code, rawMessage || error.message);
+
+    if (code === 'UNAUTHORIZED' || status === 401) {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.UNAUTHORIZED,
+        code: code || undefined,
+        status,
+        isConflict: false,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: true,
+      };
+    }
+
+    if (code === 'FORBIDDEN' || status === 403) {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.FORBIDDEN,
+        code: code || undefined,
+        status,
+        isConflict: false,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: true,
+      };
+    }
+
+    if (code === 'PROJECT_NOT_FOUND') {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.PROJECT_NOT_FOUND,
+        code,
+        status,
+        isConflict: false,
+        isNotFound: true,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    if (code === 'SPECIALIZATION_NOT_FOUND') {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_NOT_FOUND,
+        code,
+        status,
+        isConflict: false,
+        isNotFound: true,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    if (code === 'SPECIALIZATION_REQUIRED') {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_REQUIRED,
+        code,
+        status,
+        isConflict: false,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    if (code === 'SPECIALIZATION_INACTIVE') {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_INACTIVE,
+        code,
+        status,
+        isConflict: true,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    if (
+      code === 'SPECIALIZATION_LOCKED' ||
+      rawMessage.toLowerCase().includes('specialization cannot change after a verification request exists')
+    ) {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_LOCKED,
+        code: code || undefined,
+        status,
+        isConflict: true,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    if (code === 'SPECIALIZATION_CONFLICT' || code === 'CONCURRENT_MODIFICATION') {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_CONFLICT,
+        code,
+        status,
+        isConflict: true,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    if (code === 'INVALID_SPECIALIZATION') {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.INVALID_SPECIALIZATION_PROJECT,
+        code,
+        status,
+        isConflict: false,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    // Fallback theo HTTP status khi thiếu mã
+    if (status === 404) {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.PROJECT_NOT_FOUND,
+        code: code || undefined,
+        status,
+        isConflict: false,
+        isNotFound: true,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    if (status === 400) {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.INVALID_SPECIALIZATION_PROJECT,
+        code: code || undefined,
+        status,
+        isConflict: false,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    if (status === 409) {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_CONFLICT,
+        code: code || undefined,
+        status,
+        isConflict: true,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+  } else if (error instanceof Error) {
+    logTechnicalApiError(`project-specialization:${operation}`, undefined, undefined, error.message);
+  }
+
+  return {
+    message: fallbackMessage,
+    isConflict: false,
+    isUncertain: false,
+    isInvalidReason: false,
+    isAuthError: false,
+  };
+}
+
+export function parseAssignmentDetailError(error: unknown): ParsedMutationError {
+  if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
+    const body = extractApiErrorBody(error);
+    const code = typeof body?.code === 'string' ? body.code.trim() : '';
+    const rawMessage = typeof body?.message === 'string' ? body.message.trim() : '';
+
+    logTechnicalApiError('assignment-detail:load', status, code, rawMessage || error.message);
+
+    if (code === 'UNAUTHORIZED' || status === 401) {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.UNAUTHORIZED,
+        code: code || undefined,
+        status,
+        isConflict: false,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: true,
+      };
+    }
+
+    if (code === 'FORBIDDEN' || status === 403) {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.FORBIDDEN,
+        code: code || undefined,
+        status,
+        isConflict: false,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: true,
+      };
+    }
+
+    if (code === 'ASSIGNMENT_NOT_FOUND' || status === 404) {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.ASSIGNMENT_NOT_FOUND,
+        code: code || undefined,
+        status,
+        isConflict: false,
+        isNotFound: true,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    if (code === 'INVALID_PAGINATION') {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.INVALID_PAGINATION,
+        code,
+        status,
+        isConflict: false,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+  } else if (error instanceof Error) {
+    logTechnicalApiError('assignment-detail:load', undefined, undefined, error.message);
+  }
+
+  return {
+    message: 'Không thể tải thêm chi tiết cho phân công này.',
+    isConflict: false,
+    isUncertain: false,
+    isInvalidReason: false,
+    isAuthError: false,
+  };
 }
 
 export function parseAssessorSpecializationError(
   error: unknown
 ): ParsedMutationError {
   if (isNetworkTimeoutOrServerError(error)) {
+    if (axios.isAxiosError(error)) {
+      logTechnicalApiError('assessor-specialization', error.response?.status, undefined, error.message);
+    }
     return {
       message: UNCERTAIN_RESULT_MESSAGE,
       isConflict: false,
@@ -126,10 +615,15 @@ export function parseAssessorSpecializationError(
     const status = error.response?.status;
     const body = extractApiErrorBody(error);
     const code = body?.code?.trim() || '';
+    const rawMessage = typeof body?.message === 'string' ? body.message.trim() : '';
+
+    logTechnicalApiError('assessor-specialization', status, code, rawMessage || error.message);
 
     if (status === 401 || code === 'UNAUTHORIZED') {
       return {
-        message: 'Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.',
+        message: SPECIALIZATION_ERROR_MESSAGES.UNAUTHORIZED,
+        code: code || undefined,
+        status,
         isConflict: false,
         isUncertain: false,
         isInvalidReason: false,
@@ -139,7 +633,9 @@ export function parseAssessorSpecializationError(
 
     if (status === 403 || code === 'FORBIDDEN') {
       return {
-        message: 'Bạn không có quyền thực hiện thao tác này.',
+        message: SPECIALIZATION_ERROR_MESSAGES.FORBIDDEN,
+        code: code || undefined,
+        status,
         isConflict: false,
         isUncertain: false,
         isInvalidReason: false,
@@ -154,8 +650,35 @@ export function parseAssessorSpecializationError(
           Boolean(body?.errors && Object.keys(body.errors).length > 0)))
     ) {
       return {
-        message: 'Chọn tối đa 30 chuyên ngành hợp lệ và đang hoạt động.',
+        message: SPECIALIZATION_ERROR_MESSAGES.INVALID_SPECIALIZATION_ASSESSOR,
+        code: code || undefined,
+        status,
         isConflict: false,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    if (code === 'SPECIALIZATION_INACTIVE') {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_INACTIVE,
+        code,
+        status,
+        isConflict: true,
+        isUncertain: false,
+        isInvalidReason: false,
+        isAuthError: false,
+      };
+    }
+
+    if (code === 'SPECIALIZATION_NOT_FOUND') {
+      return {
+        message: SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_NOT_FOUND,
+        code,
+        status,
+        isConflict: false,
+        isNotFound: true,
         isUncertain: false,
         isInvalidReason: false,
         isAuthError: false,
@@ -164,38 +687,38 @@ export function parseAssessorSpecializationError(
 
     if (status === 404 || code === 'ASSESSOR_NOT_FOUND') {
       return {
-        message: 'Không tìm thấy hồ sơ thẩm định viên.',
+        message: SPECIALIZATION_ERROR_MESSAGES.ASSESSOR_NOT_FOUND,
+        code: code || undefined,
+        status,
         isConflict: false,
+        isNotFound: true,
         isUncertain: false,
         isInvalidReason: false,
         isAuthError: false,
       };
     }
 
-    if (status === 409 || code === 'SPECIALIZATION_CONFLICT') {
+    if (
+      status === 409 ||
+      code === 'SPECIALIZATION_CONFLICT' ||
+      code === 'CONCURRENT_MODIFICATION'
+    ) {
       return {
-        message:
-          'Danh sách chuyên ngành vừa thay đổi. Vui lòng tải lại và chọn lại.',
+        message: SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_CONFLICT,
+        code: code || undefined,
+        status,
         isConflict: true,
         isUncertain: false,
         isInvalidReason: false,
         isAuthError: false,
       };
     }
-
-    if (body?.message && typeof body.message === 'string') {
-      return {
-        message: body.message,
-        isConflict: false,
-        isUncertain: false,
-        isInvalidReason: false,
-        isAuthError: false,
-      };
-    }
+  } else if (error instanceof Error) {
+    logTechnicalApiError('assessor-specialization', undefined, undefined, error.message);
   }
 
   return {
-    message: 'Không thể cập nhật chuyên ngành cho thẩm định viên. Vui lòng thử lại.',
+    message: SAVE_FAILED_FALLBACK_MESSAGE,
     isConflict: false,
     isUncertain: false,
     isInvalidReason: false,
@@ -559,6 +1082,14 @@ export function parseReplaceVerificatorError(
   }
 
   const { status, code, firstMessage, combinedText } = extractAssignErrorDetails(error);
+  logTechnicalApiError('replace-verificator', status, code, firstMessage || error.message);
+
+  if (code === 'UNAUTHORIZED' || status === 401) {
+    return SPECIALIZATION_ERROR_MESSAGES.UNAUTHORIZED;
+  }
+  if (code === 'FORBIDDEN' || status === 403) {
+    return SPECIALIZATION_ERROR_MESSAGES.FORBIDDEN;
+  }
 
   if (
     code === 'BOOKING_NOT_CONFIRMED' ||
@@ -577,18 +1108,31 @@ export function parseReplaceVerificatorError(
     return VERIFICATOR_UNAVAILABLE_OR_INELIGIBLE_MESSAGE;
   }
 
+  if (code === 'ASSIGNMENT_NOT_FOUND') {
+    return SPECIALIZATION_ERROR_MESSAGES.ASSIGNMENT_NOT_FOUND;
+  }
+  if (code === 'ASSESSOR_NOT_FOUND') {
+    return SPECIALIZATION_ERROR_MESSAGES.ASSESSOR_NOT_FOUND;
+  }
+  if (code === 'PROJECT_NOT_FOUND') {
+    return SPECIALIZATION_ERROR_MESSAGES.PROJECT_NOT_FOUND;
+  }
+  if (code === 'SPECIALIZATION_REQUIRED') {
+    return SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_REQUIRED;
+  }
+  if (code === 'SPECIALIZATION_INACTIVE') {
+    return SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_INACTIVE;
+  }
+  if (code === 'INVALID_PAGINATION') {
+    return SPECIALIZATION_ERROR_MESSAGES.INVALID_PAGINATION;
+  }
+
   if (firstMessage) {
     return translateAssignBookingErrorMessage(firstMessage);
   }
 
-  if (status === 401) {
-    return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
-  }
-  if (status === 403) {
-    return 'Bạn không có quyền thay thế người thẩm định.';
-  }
   if (status === 404) {
-    return 'Không tìm thấy phân công hoặc hồ sơ thẩm định tương ứng.';
+    return SPECIALIZATION_ERROR_MESSAGES.ASSIGNMENT_NOT_FOUND;
   }
   if (status !== undefined && status >= 500) {
     return 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau ít phút.';
@@ -617,6 +1161,19 @@ export function parseAssignVerificatorError(
   }
 
   const { status, code, firstMessage, combinedText } = extractAssignErrorDetails(error);
+  logTechnicalApiError(`assign-verificator:${phase}`, status, code, firstMessage || error.message);
+
+  if (code === 'UNAUTHORIZED' || status === 401) {
+    return {
+      message: SPECIALIZATION_ERROR_MESSAGES.UNAUTHORIZED,
+    };
+  }
+
+  if (code === 'FORBIDDEN' || status === 403) {
+    return {
+      message: SPECIALIZATION_ERROR_MESSAGES.FORBIDDEN,
+    };
+  }
 
   if (
     code === 'BOOKING_NOT_CONFIRMED' ||
@@ -636,6 +1193,30 @@ export function parseAssignVerificatorError(
     return { message: 'Hồ sơ thẩm định chưa hoàn tất thanh toán phí thẩm định.' };
   }
 
+  if (code === 'SPECIALIZATION_REQUIRED' || combinedText.includes('SPECIALIZATION_REQUIRED')) {
+    return { message: SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_REQUIRED };
+  }
+
+  if (code === 'SPECIALIZATION_INACTIVE' || combinedText.includes('SPECIALIZATION_INACTIVE')) {
+    return { message: SPECIALIZATION_ERROR_MESSAGES.SPECIALIZATION_INACTIVE };
+  }
+
+  if (code === 'INVALID_SPECIALIZATION') {
+    return { message: SPECIALIZATION_ERROR_MESSAGES.INVALID_SPECIALIZATION_PROJECT };
+  }
+
+  if (code === 'PROJECT_NOT_FOUND') {
+    return { message: SPECIALIZATION_ERROR_MESSAGES.PROJECT_NOT_FOUND };
+  }
+
+  if (code === 'ASSESSOR_NOT_FOUND') {
+    return { message: SPECIALIZATION_ERROR_MESSAGES.ASSESSOR_NOT_FOUND };
+  }
+
+  if (code === 'ASSIGNMENT_NOT_FOUND') {
+    return { message: SPECIALIZATION_ERROR_MESSAGES.ASSIGNMENT_NOT_FOUND };
+  }
+
   if (status === 409) {
     if (
       phase === 'submit' &&
@@ -645,21 +1226,6 @@ export function parseAssignVerificatorError(
         message: 'Chuyên gia được chọn không còn khả dụng cho lịch này. Vui lòng chọn chuyên gia khác.',
         shouldRefreshAvailability: true,
       };
-    }
-    if (
-      phase === 'load' &&
-      (code === 'SPECIALIZATION_REQUIRED' || combinedText.includes('SPECIALIZATION_REQUIRED'))
-    ) {
-      return {
-        message:
-          'Dự án chưa được gán chuyên ngành. Vui lòng bổ sung chuyên ngành cho dự án trước khi phân công.',
-      };
-    }
-    if (
-      phase === 'load' &&
-      (code === 'SPECIALIZATION_INACTIVE' || combinedText.includes('SPECIALIZATION_INACTIVE'))
-    ) {
-      return { message: 'Chuyên ngành của dự án hiện đang ngừng sử dụng.' };
     }
     if (
       code === 'ASSIGNMENT_EXISTS' ||
@@ -704,27 +1270,9 @@ export function parseAssignVerificatorError(
     };
   }
 
-  if (status === 401) {
+  if (status === 400 && code === 'INVALID_PAGINATION') {
     return {
-      message:
-        phase === 'load'
-          ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
-          : 'Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.',
-    };
-  }
-
-  if (status === 403) {
-    return {
-      message:
-        phase === 'load'
-          ? 'Bạn không có quyền phân công thẩm định viên (yêu cầu quyền verification.evidence.review).'
-          : 'Bạn không có quyền phân công thẩm định (yêu cầu quyền verification.evidence.review).',
-    };
-  }
-
-  if (phase === 'load' && status === 400 && code === 'INVALID_PAGINATION') {
-    return {
-      message: 'Thông số phân trang không hợp lệ, vui lòng quay lại trang 1.',
+      message: SPECIALIZATION_ERROR_MESSAGES.INVALID_PAGINATION,
       shouldResetPage: true,
     };
   }

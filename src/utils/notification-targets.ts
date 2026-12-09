@@ -27,7 +27,6 @@ const routes: Record<UserRole, readonly string[]> = {
     '/admin/staff',
     '/admin/student-verifications',
     '/admin/partner-verifications',
-    '/admin/project-moderation',
     '/admin/community-posts',
     '/admin/complaints',
     '/admin/statistics',
@@ -60,7 +59,6 @@ const routes: Record<UserRole, readonly string[]> = {
     '/accountant/finance',
   ],
   moderator: [
-    '/moderator/projects',
     '/moderator/community-posts',
     '/moderator/complaints',
     '/moderator/notifications',

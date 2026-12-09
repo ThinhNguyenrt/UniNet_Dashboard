@@ -140,7 +140,7 @@ export const AssessorOnboardingsPage: React.FC = () => {
 
             if (status === 400) {
               if (code === 'INVALID_PAGINATION') {
-                setListError('Thông số phân trang không hợp lệ. Đã chuyển về trang 1.');
+                setListError('Số trang phải lớn hơn 0 và số bản ghi mỗi trang phải từ 1 đến 100.');
                 setPage(1);
               } else if (code === 'INVALID_ONBOARDING_STATUS') {
                 setListError('Trạng thái hồ sơ không hợp lệ.');
@@ -149,10 +149,10 @@ export const AssessorOnboardingsPage: React.FC = () => {
               } else {
                 setListError(data?.message || 'Yêu cầu không hợp lệ. Vui lòng kiểm tra lại bộ lọc.');
               }
-            } else if (status === 401) {
-              setListError('Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.');
+            } else if (status === 401 || code === 'UNAUTHORIZED') {
+              setListError('Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.');
             } else if (status === 403 || code === 'FORBIDDEN') {
-              setListError(data?.message || 'Bạn không có quyền quản lý hồ sơ thẩm định viên.');
+              setListError('Bạn không có quyền thực hiện thao tác này.');
             } else {
               setListError(getApiErrorMessage(err, 'Không thể tải danh sách hồ sơ assessor.'));
             }

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import axios from 'axios';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -53,6 +54,7 @@ import { UpdateProjectSpecializationDialog } from '../../components/project-veri
 import { PaymentReconcileDialog } from '../../components/project-verifications/PaymentReconcileDialog';
 import {
   isBookingRecoveryEligible,
+  SPECIALIZATION_ERROR_MESSAGES,
   translatePaymentDiagnostic,
 } from '../../utils/admin-verification-helpers';
 
@@ -185,6 +187,25 @@ export const ProjectVerificationDetailPage: React.FC = () => {
         }
       } catch (err: unknown) {
         if (!ignore && !controller.signal.aborted) {
+          if (axios.isAxiosError(err)) {
+            const status = err.response?.status;
+            const code = (err.response?.data as { code?: string } | undefined)?.code?.trim() || '';
+            if (code === 'UNAUTHORIZED' || status === 401) {
+              setErrorMessage(SPECIALIZATION_ERROR_MESSAGES.UNAUTHORIZED);
+              setIsLoading(false);
+              return;
+            }
+            if (code === 'FORBIDDEN' || status === 403) {
+              setErrorMessage(SPECIALIZATION_ERROR_MESSAGES.FORBIDDEN);
+              setIsLoading(false);
+              return;
+            }
+            if (code === 'PROJECT_NOT_FOUND') {
+              setErrorMessage(SPECIALIZATION_ERROR_MESSAGES.PROJECT_NOT_FOUND);
+              setIsLoading(false);
+              return;
+            }
+          }
           setErrorMessage(
             getApiErrorMessage(
               err,

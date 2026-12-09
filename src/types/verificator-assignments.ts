@@ -140,6 +140,18 @@ export interface AssignmentsResponse {
   assignments: AssignmentResponse[];
 }
 
+export interface ProjectDetailAttachment {
+  name: string;
+  type?: string | null;
+  url: string;
+}
+
+export interface ProjectDetailsData {
+  documents?: ProjectDetailAttachment[] | null;
+  media?: ProjectDetailAttachment[] | null;
+  [key: string]: unknown;
+}
+
 // Thông tin dự án gắn với hồ sơ thẩm định
 export interface VerificationProjectResponse {
   id: string;
@@ -148,6 +160,7 @@ export interface VerificationProjectResponse {
   description: string;
   status: ProjectStatus;
   leaderId: string;
+  details?: ProjectDetailsData | null;
 }
 
 // Báo cáo thẩm định thu gọn đi kèm AssignmentDetail

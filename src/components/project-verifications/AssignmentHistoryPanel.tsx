@@ -10,10 +10,14 @@ import {
   ChevronUp,
   UserCheck,
   Loader2,
+  FileText,
+  Image as ImageIcon,
+  ExternalLink,
 } from 'lucide-react';
 import type {
   VerificationAssignmentResponse,
   AssignmentDetailResponse,
+  ProjectDetailAttachment,
 } from '../../types/admin-project-verifications';
 import {
   VerificationAssignmentStatus,
@@ -21,6 +25,8 @@ import {
   verificationAssignmentStatusStyles,
 } from '../../types/admin-project-verifications';
 import { adminAssignmentsService } from '../../services/admin-assignments.service';
+import { parseAssignmentDetailError } from '../../utils/admin-verification-helpers';
+import { isSafeHttpUrl } from '../../types/advertisements';
 
 interface AssignmentHistoryPanelProps {
   assignments: VerificationAssignmentResponse[];
@@ -41,6 +47,7 @@ export const AssignmentHistoryPanel: React.FC<AssignmentHistoryPanelProps> = ({
 }) => {
   const [expandedAssignmentId, setExpandedAssignmentId] = useState<string | null>(null);
   const [assignmentDetails, setAssignmentDetails] = useState<Record<string, AssignmentDetailResponse>>({});
+  const [detailErrors, setDetailErrors] = useState<Record<string, string>>({});
   const [loadingDetailId, setLoadingDetailId] = useState<string | null>(null);
 
   const formatDate = (dateStr?: string | null) => {
@@ -64,11 +71,17 @@ export const AssignmentHistoryPanel: React.FC<AssignmentHistoryPanelProps> = ({
     setExpandedAssignmentId(assignmentId);
     if (!assignmentDetails[assignmentId]) {
       setLoadingDetailId(assignmentId);
+      setDetailErrors((prev) => {
+        const next = { ...prev };
+        delete next[assignmentId];
+        return next;
+      });
       try {
         const detail = await adminAssignmentsService.getAssignmentDetail(assignmentId);
         setAssignmentDetails((prev) => ({ ...prev, [assignmentId]: detail }));
-      } catch {
-        // Lỗi khi tải chi tiết assignment riêng biệt không làm crash UI
+      } catch (err) {
+        const parsed = parseAssignmentDetailError(err);
+        setDetailErrors((prev) => ({ ...prev, [assignmentId]: parsed.message }));
       } finally {
         setLoadingDetailId(null);
       }
@@ -279,62 +292,81 @@ export const AssignmentHistoryPanel: React.FC<AssignmentHistoryPanelProps> = ({
                         Đang tải thông tin chi tiết phân công...
                       </div>
                     ) : detail ? (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-1.5">
-                          <p className="font-semibold text-slate-700">Mốc thời gian phân công:</p>
-                          <div className="space-y-1 text-slate-600">
-                            <p>
-                              • Hạn phân công:{' '}
-                              <span className="font-medium text-slate-800">
-                                {formatDate(detail.assignment.assignmentDueAt)}
-                              </span>
-                            </p>
-                            <p>
-                              • Hạn nộp báo cáo:{' '}
-                              <span className="font-medium text-slate-800">
-                                {formatDate(detail.assignment.reportDueAt)}
-                              </span>
-                            </p>
-                            <p>
-                              • Thời gian họp thực tế:{' '}
-                              <span className="font-medium text-slate-800">
-                                {detail.assignment.meetingStartAt
-                                  ? `${formatDate(detail.assignment.meetingStartAt)} - ${formatDate(detail.assignment.meetingEndAt)}`
-                                  : 'Chưa diễn ra'}
-                              </span>
-                            </p>
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div className="space-y-1.5">
+                            <p className="font-semibold text-slate-700">Mốc thời gian phân công:</p>
+                            <div className="space-y-1 text-slate-600">
+                              <p>
+                                • Hạn phân công:{' '}
+                                <span className="font-medium text-slate-800">
+                                  {formatDate(detail.assignment.assignmentDueAt)}
+                                </span>
+                              </p>
+                              <p>
+                                • Hạn nộp báo cáo:{' '}
+                                <span className="font-medium text-slate-800">
+                                  {formatDate(detail.assignment.reportDueAt)}
+                                </span>
+                              </p>
+                              <p>
+                                • Thời gian họp thực tế:{' '}
+                                <span className="font-medium text-slate-800">
+                                  {detail.assignment.meetingStartAt
+                                    ? `${formatDate(detail.assignment.meetingStartAt)} - ${formatDate(detail.assignment.meetingEndAt)}`
+                                    : 'Chưa diễn ra'}
+                                </span>
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <p className="font-semibold text-slate-700">Người thực hiện:</p>
+                            <div className="space-y-1 text-slate-600">
+                              <p>
+                                • Thẩm định viên phụ trách:{' '}
+                                <span className="font-medium text-slate-800">
+                                  {detail.assignedToUser?.fullName ||
+                                    verificatorNameMap?.[detail.assignment.assignedToUserId] ||
+                                    assignment.assignedToFullName ||
+                                    'Chưa cập nhật tên người thẩm định'}
+                                </span>
+                              </p>
+                              <p>
+                                • Đơn vị chỉ định:{' '}
+                                <span className="font-medium text-slate-800">
+                                  Quản trị viên hệ thống
+                                </span>
+                              </p>
+                              {detail.assignment.completedAt && (
+                                <p className="text-emerald-700 font-medium">
+                                  • Đã hoàn thành lúc: {formatDate(detail.assignment.completedAt)}
+                                </p>
+                              )}
+                            </div>
                           </div>
                         </div>
 
-                        <div className="space-y-1.5">
-                          <p className="font-semibold text-slate-700">Người thực hiện:</p>
-                          <div className="space-y-1 text-slate-600">
-                            <p>
-                              • Thẩm định viên phụ trách:{' '}
-                              <span className="font-medium text-slate-800">
-                                {detail.assignedToUser?.fullName ||
-                                  verificatorNameMap?.[detail.assignment.assignedToUserId] ||
-                                  assignment.assignedToFullName ||
-                                  'Chưa cập nhật tên người thẩm định'}
-                              </span>
-                            </p>
-                            <p>
-                              • Đơn vị chỉ định:{' '}
-                              <span className="font-medium text-slate-800">
-                                Quản trị viên hệ thống
-                              </span>
-                            </p>
-                            {detail.assignment.completedAt && (
-                              <p className="text-emerald-700 font-medium">
-                                • Đã hoàn thành lúc: {formatDate(detail.assignment.completedAt)}
-                              </p>
-                            )}
-                          </div>
-                        </div>
+                        {detail.project?.details &&
+                          ((detail.project.details.documents && detail.project.details.documents.length > 0) ||
+                            (detail.project.details.media && detail.project.details.media.length > 0)) && (
+                            <div className="pt-3 border-t border-slate-200/80 grid grid-cols-1 md:grid-cols-2 gap-4">
+                              <AttachmentGroup
+                                title="Tài liệu dự án"
+                                icon="document"
+                                items={detail.project.details.documents ?? []}
+                              />
+                              <AttachmentGroup
+                                title="Hình ảnh & Media dự án"
+                                icon="media"
+                                items={detail.project.details.media ?? []}
+                              />
+                            </div>
+                          )}
                       </div>
                     ) : (
-                      <div className="text-slate-500">
-                        Không thể tải thêm chi tiết cho phân công này.
+                      <div className="text-rose-700">
+                        {detailErrors[assignment.id] || 'Không thể tải thêm chi tiết cho phân công này.'}
                       </div>
                     )}
                   </div>
@@ -347,3 +379,67 @@ export const AssignmentHistoryPanel: React.FC<AssignmentHistoryPanelProps> = ({
     </div>
   );
 };
+
+function AttachmentGroup({
+  title,
+  icon,
+  items,
+}: {
+  title: string;
+  icon: 'document' | 'media';
+  items: ProjectDetailAttachment[];
+}) {
+  return (
+    <div className="space-y-2">
+      <p className="font-semibold text-slate-700 flex items-center gap-1.5">
+        {icon === 'document' ? (
+          <FileText className="w-3.5 h-3.5 text-blue-600" />
+        ) : (
+          <ImageIcon className="w-3.5 h-3.5 text-indigo-600" />
+        )}
+        <span>
+          {title} ({items.length})
+        </span>
+      </p>
+      {items.length === 0 ? (
+        <p className="text-[11px] text-slate-400 italic">Không có tệp nào.</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {items.map((file, idx) => {
+            const canOpen = isSafeHttpUrl(file.url);
+            return (
+              <li
+                key={`${file.url}-${idx}`}
+                className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-slate-800 truncate" title={file.name}>
+                    {file.name || 'Tệp đính kèm'}
+                  </p>
+                  {file.type && (
+                    <span className="inline-block mt-0.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                      {file.type}
+                    </span>
+                  )}
+                </div>
+                {canOpen ? (
+                  <a
+                    href={file.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 shrink-0 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
+                  >
+                    <span>Mở tệp</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                ) : (
+                  <span className="text-[11px] text-slate-400 shrink-0">Liên kết không hợp lệ</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

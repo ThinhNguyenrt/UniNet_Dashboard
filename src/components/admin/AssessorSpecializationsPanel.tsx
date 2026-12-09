@@ -17,6 +17,7 @@ import {
   MAX_ASSESSOR_SPECIALIZATIONS,
   mergeSpecializationIdsForAdd,
   parseAssessorSpecializationError,
+  SPECIALIZATION_ERROR_MESSAGES,
 } from '../../utils/admin-verification-helpers';
 
 interface AssessorSpecializationsPanelProps {
@@ -183,6 +184,18 @@ export const AssessorSpecializationsPanel: React.FC<AssessorSpecializationsPanel
       const parsed = parseAssessorSpecializationError(err);
       setDropdownError(parsed.message);
       setDropdownNeedsReload(parsed.isConflict || parsed.isUncertain);
+      if (parsed.isConflict) {
+        try {
+          const [activeCatalog, currentAssigned] = await Promise.all([
+            adminSpecializationService.listActive(),
+            adminSpecializationService.getAssessorSpecializations(userId),
+          ]);
+          setCatalog(Array.isArray(activeCatalog) ? activeCatalog : []);
+          setAssigned(Array.isArray(currentAssigned) ? currentAssigned : []);
+        } catch {
+          // Keep conflict error message and manual reload button
+        }
+      }
     } finally {
       setIsSaving(false);
     }
@@ -198,9 +211,7 @@ export const AssessorSpecializationsPanel: React.FC<AssessorSpecializationsPanel
       return;
     }
     if (reachedMaxLimit) {
-      setDropdownError(
-        `Thẩm định viên đã đạt giới hạn tối đa ${MAX_ASSESSOR_SPECIALIZATIONS} chuyên ngành đang hoạt động.`
-      );
+      setDropdownError(SPECIALIZATION_ERROR_MESSAGES.INVALID_SPECIALIZATION_ASSESSOR);
       return;
     }
 

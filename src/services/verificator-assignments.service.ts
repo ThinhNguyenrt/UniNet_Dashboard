@@ -11,8 +11,12 @@ import type {
 } from '../types/verificator-assignments';
 
 export const ASSIGNMENT_ERROR_MESSAGES: Record<string, string> = {
-  FORBIDDEN: 'Bạn không có quyền truy cập hoặc thực hiện thao tác trên phân công này.',
-  ASSIGNMENT_NOT_FOUND: 'Không tìm thấy phân công yêu cầu.',
+  UNAUTHORIZED: 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.',
+  FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
+  ASSIGNMENT_NOT_FOUND: 'Không tìm thấy lượt phân công thẩm định.',
+  INVALID_PAGINATION: 'Số trang phải lớn hơn 0 và số bản ghi mỗi trang phải từ 1 đến 100.',
+  PROJECT_NOT_FOUND: 'Không tìm thấy dự án.',
+  ASSESSOR_NOT_FOUND: 'Không tìm thấy hồ sơ thẩm định viên.',
   BOOKING_NOT_CONFIRMED: 'Hồ sơ chưa có lịch hẹn thẩm định được xác nhận đặt chỗ.',
   MEETING_ROOM_REQUIRED: 'Cần khởi tạo phòng họp trước khi có thể tham gia hoặc bắt đầu.',
   INVALID_MEETING_STATE: 'Trạng thái buổi họp hiện tại không phù hợp với thao tác yêu cầu.',
@@ -33,13 +37,19 @@ export const parseAssignmentErrorMessage = (
   fallback = 'Đã có lỗi xảy ra trong quá trình xử lý. Vui lòng thử lại.'
 ): string => {
   if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
     const data = error.response?.data;
-    if (data && typeof data === 'object') {
-      const code = (data as { code?: string; error?: string }).code || (data as { error?: string }).error;
-      if (code && typeof code === 'string' && ASSIGNMENT_ERROR_MESSAGES[code]) {
-        return ASSIGNMENT_ERROR_MESSAGES[code];
-      }
+    const code =
+      data && typeof data === 'object'
+        ? (data as { code?: string; error?: string }).code || (data as { error?: string }).error
+        : undefined;
+    console.error('[UniNet API Error]', { context: 'verificator-assignment', status, code });
+    if (code && typeof code === 'string' && ASSIGNMENT_ERROR_MESSAGES[code]) {
+      return ASSIGNMENT_ERROR_MESSAGES[code];
     }
+    if (status === 401) return ASSIGNMENT_ERROR_MESSAGES.UNAUTHORIZED;
+    if (status === 403) return ASSIGNMENT_ERROR_MESSAGES.FORBIDDEN;
+    if (status === 404) return ASSIGNMENT_ERROR_MESSAGES.ASSIGNMENT_NOT_FOUND;
   }
   return getApiErrorMessage(error, fallback);
 };
