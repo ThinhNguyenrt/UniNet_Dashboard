@@ -36,15 +36,15 @@ test('accountant sidebar has exactly 4 items across 2 sections in order', () => 
   assert.ok(!labels.includes('đối soát'));
 });
 
-test('admin sidebar has exactly the 18 items across 4 sections matching reference design in order', () => {
+test('admin sidebar has exactly the 17 items across 4 sections matching reference design in order', () => {
   const adminNav = roleNavigationConfig.admin;
-  assert.equal(adminNav.length, 18, 'Admin navigation must have exactly 18 items');
+  assert.equal(adminNav.length, 17, 'Admin navigation must have exactly 17 items');
 
   const [
     users, staff, students, partners,
-    projectVerifications, assessorOnboardings, communityPosts, complaints,
+    projectVerifications, assessorOnboardings, ads, complaints,
     statistics, withdrawals, refunds, finSettings,
-    ads, notifications, activityLogs, skills, specializations, serviceConfig
+    notifications, activityLogs, skills, specializations, serviceConfig
   ] = adminNav;
 
   // Section 1: QUẢN LÝ & XÁC MINH
@@ -74,9 +74,9 @@ test('admin sidebar has exactly the 18 items across 4 sections matching referenc
 
   // Section 2: KIỂM DUYỆT
 
-  assert.equal(communityPosts.label, 'Kiểm duyệt cộng đồng');
-  assert.equal(communityPosts.path, '/admin/community-posts');
-  assert.equal(communityPosts.section, 'KIỂM DUYỆT');
+  assert.equal(ads.label, 'Kiểm duyệt quảng cáo');
+  assert.equal(ads.path, '/admin/advertisements');
+  assert.equal(ads.section, 'KIỂM DUYỆT');
 
   assert.equal(complaints.label, 'Xử lý khiếu nại');
   assert.equal(complaints.path, '/admin/complaints');
@@ -100,10 +100,6 @@ test('admin sidebar has exactly the 18 items across 4 sections matching referenc
   assert.equal(finSettings.section, 'TÀI CHÍNH & KẾ TOÁN');
 
   // Section 4: HỆ THỐNG
-  assert.equal(ads.label, 'Quảng cáo');
-  assert.equal(ads.path, '/admin/advertisements');
-  assert.equal(ads.section, 'HỆ THỐNG');
-
   // "Thông báo" trong admin sidebar là trang tạo/phát thông báo (/admin/notification-broadcasts)
   assert.equal(notifications.label, 'Thông báo hệ thống');
   assert.equal(notifications.path, '/admin/notification-broadcasts');
@@ -126,26 +122,22 @@ test('admin sidebar has exactly the 18 items across 4 sections matching referenc
   assert.equal(serviceConfig.section, 'HỆ THỐNG');
 });
 
-test('moderator sidebar has exactly 4 items across 2 sections in order', () => {
+test('moderator sidebar has exactly 3 items across 2 sections in order', () => {
   const modNav = roleNavigationConfig.moderator;
-  assert.equal(modNav.length, 4, 'Moderator navigation must have exactly 4 items');
+  assert.equal(modNav.length, 3, 'Moderator navigation must have exactly 3 items');
 
-  const [communityPosts, complaints, ads, activityLogs] = modNav;
+  const [ads, complaints, activityLogs] = modNav;
 
   // Section: KIỂM DUYỆT
-  assert.equal(communityPosts.label, 'Kiểm duyệt cộng đồng');
-  assert.equal(communityPosts.path, '/moderator/community-posts');
-  assert.equal(communityPosts.section, 'KIỂM DUYỆT');
+  assert.equal(ads.label, 'Kiểm duyệt quảng cáo');
+  assert.equal(ads.path, '/moderator/advertisements');
+  assert.equal(ads.section, 'KIỂM DUYỆT');
 
   assert.equal(complaints.label, 'Xử lý khiếu nại');
   assert.equal(complaints.path, '/moderator/complaints');
   assert.equal(complaints.section, 'KIỂM DUYỆT');
 
   // Section: HỆ THỐNG
-  assert.equal(ads.label, 'Quảng cáo');
-  assert.equal(ads.path, '/moderator/advertisements');
-  assert.equal(ads.section, 'HỆ THỐNG');
-
   assert.equal(activityLogs.label, 'Nhật ký hoạt động');
   assert.equal(activityLogs.path, '/moderator/activity-logs');
   assert.equal(activityLogs.section, 'HỆ THỐNG');
@@ -174,7 +166,7 @@ test('verifier sidebar has exactly 3 items across 2 sections in order', () => {
 
 test('role default landing routes are accurately configured', () => {
   assert.equal(roleDefaultRoutes.admin, '/admin/users');
-  assert.equal(roleDefaultRoutes.moderator, '/moderator/community-posts');
+  assert.equal(roleDefaultRoutes.moderator, '/moderator/advertisements');
   assert.equal(roleDefaultRoutes.verifier, '/verifier/student-verifications');
   assert.equal(roleDefaultRoutes.accountant, '/accountant/statistics');
 });
@@ -252,7 +244,7 @@ test('navigation history remembers and restores valid active route across reload
     assert.equal(getLastActivePath('admin'), '/admin/assessor-onboardings?page=2&keyword=test');
 
     // 4. Role mismatch safety: if saved path is for admin, moderator falls back to moderator default
-    assert.equal(getLastActivePath('moderator'), '/moderator/community-posts');
+    assert.equal(getLastActivePath('moderator'), '/moderator/advertisements');
 
     // 5. Clear on logout
     clearLastActivePath();

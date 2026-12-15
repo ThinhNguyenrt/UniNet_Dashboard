@@ -55,21 +55,24 @@ test('isSafeHttpUrl strictly allows only HTTP and HTTPS protocols and rejects ma
   assert.equal(isSafeHttpUrl(undefined), false);
 });
 
-test('Moderator navigation contains moderator-advertisements item under HỆ THỐNG matching admin structure', () => {
+test('Moderator and Admin navigation place Kiểm duyệt quảng cáo under KIỂM DUYỆT and omit Kiểm duyệt cộng đồng', () => {
   const modNav = roleNavigationConfig.moderator;
   const adItem = modNav.find((item) => item.id === 'moderator-advertisements');
 
   assert.ok(adItem, 'moderator-advertisements must be present in Moderator navigation');
-  assert.equal(adItem.label, 'Quảng cáo');
+  assert.equal(adItem.label, 'Kiểm duyệt quảng cáo');
   assert.equal(adItem.path, '/moderator/advertisements');
-  assert.equal(adItem.section, 'HỆ THỐNG');
+  assert.equal(adItem.section, 'KIỂM DUYỆT');
+  assert.equal(modNav.find((item) => item.id === 'moderator-community-posts'), undefined);
 
-  // Verify Admin also retains admin-advertisements
+  // Verify Admin also places admin-advertisements under KIỂM DUYỆT
   const adminNav = roleNavigationConfig.admin;
   const adminAdItem = adminNav.find((item) => item.id === 'admin-advertisements');
   assert.ok(adminAdItem, 'admin-advertisements must remain in Admin navigation');
-  assert.equal(adminAdItem.label, 'Quảng cáo');
+  assert.equal(adminAdItem.label, 'Kiểm duyệt quảng cáo');
   assert.equal(adminAdItem.path, '/admin/advertisements');
+  assert.equal(adminAdItem.section, 'KIỂM DUYỆT');
+  assert.equal(adminNav.find((item) => item.id === 'admin-community-posts'), undefined);
 });
 
 test('Advertisements route permissions are permitted for Admin and Moderator, and rejected for others', () => {

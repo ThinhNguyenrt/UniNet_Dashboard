@@ -177,7 +177,7 @@ export const App: React.FC = () => {
               </ProtectedRoute>
             }
           >
-            <Route index element={<Navigate to="/moderator/community-posts" replace />} />
+            <Route index element={<Navigate to="/moderator/advertisements" replace />} />
             <Route path="projects/*" element={<RemovedProjectModerationNotice />} />
             <Route path="community-posts" element={<CommunityPostsPage />} />
             <Route path="complaints" element={<ComplaintsPage />} />
