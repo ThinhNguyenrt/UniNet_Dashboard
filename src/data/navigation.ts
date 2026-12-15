@@ -9,7 +9,6 @@ import {
   UserCheck,
   Megaphone,
   Award,
-  MessageSquare,
   AlertTriangle,
   GraduationCap,
   Building2,
@@ -124,10 +123,10 @@ export const roleNavigationConfig: Record<UserRole, NavigationItem[]> = {
 
     // Section: KIỂM DUYỆT
     {
-      id: "admin-community-posts",
-      label: "Kiểm duyệt cộng đồng",
-      path: "/admin/community-posts",
-      icon: MessageSquare,
+      id: "admin-advertisements",
+      label: "Kiểm duyệt quảng cáo",
+      path: "/admin/advertisements",
+      icon: Megaphone,
       section: "KIỂM DUYỆT",
       sectionIcon: ShieldCheck,
     },
@@ -176,14 +175,6 @@ export const roleNavigationConfig: Record<UserRole, NavigationItem[]> = {
 
     // Section: HỆ THỐNG
     {
-      id: "admin-advertisements",
-      label: "Quảng cáo",
-      path: "/admin/advertisements",
-      icon: Megaphone,
-      section: "HỆ THỐNG",
-      sectionIcon: Settings,
-    },
-    {
       id: "admin-notification-broadcasts",
       label: "Thông báo hệ thống",
       path: "/admin/notification-broadcasts",
@@ -228,10 +219,10 @@ export const roleNavigationConfig: Record<UserRole, NavigationItem[]> = {
   // 3. Kiểm duyệt viên (Moderator)
   moderator: [
     {
-      id: "moderator-community-posts",
-      label: "Kiểm duyệt cộng đồng",
-      path: "/moderator/community-posts",
-      icon: MessageSquare,
+      id: "moderator-advertisements",
+      label: "Kiểm duyệt quảng cáo",
+      path: "/moderator/advertisements",
+      icon: Megaphone,
       section: "KIỂM DUYỆT",
       sectionIcon: CheckSquare,
     },
@@ -242,14 +233,6 @@ export const roleNavigationConfig: Record<UserRole, NavigationItem[]> = {
       icon: AlertTriangle,
       section: "KIỂM DUYỆT",
       sectionIcon: CheckSquare,
-    },
-    {
-      id: "moderator-advertisements",
-      label: "Quảng cáo",
-      path: "/moderator/advertisements",
-      icon: Megaphone,
-      section: "HỆ THỐNG",
-      sectionIcon: Settings,
     },
     {
       id: "moderator-activity-logs",
@@ -293,7 +276,7 @@ export const roleNavigationConfig: Record<UserRole, NavigationItem[]> = {
 // Route mặc định khi đăng nhập theo vai trò
 export const roleDefaultRoutes: Record<UserRole, string> = {
   admin: "/admin/users",
-  moderator: "/moderator/community-posts",
+  moderator: "/moderator/advertisements",
   verifier: "/verifier/student-verifications",
   accountant: "/accountant/statistics",
 };

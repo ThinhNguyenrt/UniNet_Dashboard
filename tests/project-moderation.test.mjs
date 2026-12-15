@@ -17,13 +17,13 @@ test('Sidebar navigation removes Kiểm duyệt dự án for both Admin and Mode
   assert.ok(adminNav.find((item) => item.id === 'admin-specializations'));
   assert.ok(adminNav.find((item) => item.id === 'admin-student-verifications'));
   assert.ok(adminNav.find((item) => item.id === 'admin-partner-verifications'));
-  assert.ok(adminNav.find((item) => item.id === 'admin-community-posts'));
+  assert.ok(adminNav.find((item) => item.id === 'admin-advertisements'));
 
   const moderatorNav = roleNavigationConfig.moderator;
   assert.equal(moderatorNav.find((item) => item.id === 'moderator-projects'), undefined);
   assert.equal(moderatorNav.find((item) => item.path === '/moderator/projects'), undefined);
   assert.equal(moderatorNav.some((item) => item.label === 'Kiểm duyệt dự án'), false);
-  assert.equal(roleDefaultRoutes.moderator, '/moderator/community-posts');
+  assert.equal(roleDefaultRoutes.moderator, '/moderator/advertisements');
 });
 
 test('Old project moderation URLs are blocked from saved history and notification targets', () => {
@@ -49,7 +49,7 @@ test('Old project moderation URLs are blocked from saved history and notificatio
     assert.equal(getLastActivePath('admin'), '/admin/users');
 
     store.set('uninet_last_active_path', '/moderator/projects');
-    assert.equal(getLastActivePath('moderator'), '/moderator/community-posts');
+    assert.equal(getLastActivePath('moderator'), '/moderator/advertisements');
   } finally {
     delete globalThis.sessionStorage;
     delete globalThis.localStorage;
