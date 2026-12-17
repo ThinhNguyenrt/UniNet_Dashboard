@@ -3,6 +3,7 @@ import { Menu, LogOut, ShieldCheck, ChevronRight } from 'lucide-react';
 import { NotificationBell } from '../notifications/NotificationBell';
 import { useAuth } from '../../context/AuthContext';
 import { useLocation } from 'react-router-dom';
+import { isDetailDashboardPath } from '../../data/navigation';
 
 interface HeaderProps {
   onToggleSidebar: () => void;
@@ -14,8 +15,9 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
 
   if (!currentUser) return null;
 
-  // Lấy đường dẫn phân cấp đơn giản cho Breadcrumb
+  // Lấy đường dẫn phân cấp đơn giản cho Breadcrumb (ẩn trên các trang chi tiết)
   const pathParts = location.pathname.split('/').filter(Boolean);
+  const isDetailPage = isDetailDashboardPath(location.pathname);
 
   return (
     <header className="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between">
@@ -31,17 +33,19 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
         </button>
 
         {/* Breadcrumbs */}
-        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center overflow-hidden text-xs text-slate-500 font-medium">
-          <span className="capitalize text-slate-400 font-semibold">{currentUser.role}</span>
-          {pathParts.slice(1).map((part, index) => (
-            <React.Fragment key={index}>
-              <ChevronRight className="w-3.5 h-3.5 mx-1.5 text-slate-300" />
-              <span className="truncate text-slate-700 font-semibold capitalize">
-                {part.replace('-', ' ')}
-              </span>
-            </React.Fragment>
-          ))}
-        </nav>
+        {!isDetailPage && (
+          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center overflow-hidden text-xs text-slate-500 font-medium">
+            <span className="capitalize text-slate-400 font-semibold">{currentUser.role}</span>
+            {pathParts.slice(1).map((part, index) => (
+              <React.Fragment key={index}>
+                <ChevronRight className="w-3.5 h-3.5 mx-1.5 text-slate-300" />
+                <span className="truncate text-slate-700 font-semibold capitalize">
+                  {part.replace('-', ' ')}
+                </span>
+              </React.Fragment>
+            ))}
+          </nav>
+        )}
       </div>
 
       {/* Phía phải: Thông báo + Thông tin cá nhân & Đăng xuất */}

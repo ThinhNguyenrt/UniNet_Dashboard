@@ -287,6 +287,14 @@ const removedModerationPaths = [
 ];
 
 /**
+ * Kiểm tra xem đường dẫn hiện tại có phải trang chi tiết (có cấp con sau trang danh sách, ví dụ /:role/users/:id) không.
+ */
+export const isDetailDashboardPath = (pathname: string): boolean => {
+  const parts = pathname.split('/').filter(Boolean);
+  return parts.length > 2;
+};
+
+/**
  * Kiểm tra xem một đường dẫn có hợp lệ và người dùng thuộc vai trò này có quyền truy cập không.
  */
 export const isPathAllowedForRole = (path: string, role: UserRole): boolean => {

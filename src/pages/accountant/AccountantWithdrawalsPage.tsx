@@ -112,12 +112,10 @@ function AccountantWithdrawalsContent() {
 
     if (searchTerm.trim()) {
       const q = searchTerm.toLowerCase();
-      const code = `WD-${item.id.slice(-5).toUpperCase()}`;
       return (
-        code.toLowerCase().includes(q) ||
         (item.bankAccountHolder && item.bankAccountHolder.toLowerCase().includes(q)) ||
         (item.bankName && item.bankName.toLowerCase().includes(q)) ||
-        item.accountId.toLowerCase().includes(q)
+        (item.bankAccountNumber && item.bankAccountNumber.toLowerCase().includes(q))
       );
     }
     return true;
@@ -165,7 +163,7 @@ function AccountantWithdrawalsContent() {
         approve: false,
         reason: rejectReason.trim(),
       });
-      setNotice(`Đã từ chối yêu cầu rút tiền WD-${activeRecord.id.slice(-5).toUpperCase()}.`);
+      setNotice(`Đã từ chối yêu cầu rút tiền của ${activeRecord.bankAccountHolder || 'Assessor'}.`);
       setRejectModalOpen(false);
       setRejectReason('');
       setRevision((v) => v + 1);
@@ -198,7 +196,7 @@ function AccountantWithdrawalsContent() {
         payingAccount: payingAccount.trim().toUpperCase(),
         bankReference: ref.toUpperCase(),
       });
-      setNotice(`Xác nhận chuyển khoản thành công cho yêu cầu WD-${activeRecord.id.slice(-5).toUpperCase()}!`);
+      setNotice(`Xác nhận chuyển khoản thành công cho yêu cầu của ${activeRecord.bankAccountHolder || 'Assessor'}!`);
       setActiveStep(1);
       setRevision((v) => v + 1);
       setTimeout(() => setNotice(''), 4000);
@@ -381,7 +379,7 @@ function AccountantWithdrawalsContent() {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Tìm theo tên, mã yêu cầu, ngân hàng..."
+            placeholder="Tìm theo tên người nhận, ngân hàng..."
             className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-xs"
           />
         </div>
@@ -408,7 +406,6 @@ function AccountantWithdrawalsContent() {
                       className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 size-3.5"
                     />
                   </th>
-                  <th className="p-3.5">Mã yêu cầu</th>
                   <th className="p-3.5">Người rút tiền</th>
                   <th className="p-3.5">Số tiền</th>
                   <th className="p-3.5">Ngân hàng hưởng thụ</th>
@@ -426,7 +423,6 @@ function AccountantWithdrawalsContent() {
                     label: 'Không xác định',
                     className: 'bg-slate-100 text-slate-600 border border-slate-200',
                   };
-                  const code = `WD-${w.id.slice(-5).toUpperCase()}`;
 
                   return (
                     <tr
@@ -444,10 +440,6 @@ function AccountantWithdrawalsContent() {
                         />
                       </td>
 
-                      <td className="p-3.5 font-bold text-slate-800 whitespace-nowrap">
-                        {code}
-                      </td>
-
                       <td className="p-3.5">
                         <div className="flex items-center gap-2.5">
                           <div className="size-7 rounded-full bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center shrink-0">
@@ -456,9 +448,6 @@ function AccountantWithdrawalsContent() {
                           <div>
                             <p className="font-semibold text-slate-900 leading-tight">
                               {w.bankAccountHolder || 'Assessor'}
-                            </p>
-                            <p className="text-[11px] text-slate-400 font-mono mt-0.5 truncate max-w-[140px]" title={w.accountId}>
-                              Ví: {w.accountId.slice(0, 8)}…
                             </p>
                           </div>
                         </div>
@@ -550,7 +539,7 @@ function AccountantWithdrawalsContent() {
                 Quy trình xử lý yêu cầu rút tiền
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                Đang xử lý yêu cầu: <strong className="text-blue-600 font-mono">WD-{activeRecord.id.slice(-5).toUpperCase()}</strong> ({activeRecord.bankAccountHolder})
+                Đang xử lý yêu cầu của <strong className="text-blue-600">{activeRecord.bankAccountHolder || 'Assessor'}</strong> ({money(activeRecord.amount)})
               </p>
             </div>
 
@@ -587,7 +576,6 @@ function AccountantWithdrawalsContent() {
                     <span className="size-5 rounded-full bg-blue-600 text-white text-[11px] flex items-center justify-center">1</span>
                     <span>Xem yêu cầu rút tiền</span>
                   </div>
-                  <span className="text-slate-400 text-xs font-mono">WD-{activeRecord.id.slice(-4).toUpperCase()}</span>
                 </div>
 
                 <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl my-4">
@@ -598,17 +586,13 @@ function AccountantWithdrawalsContent() {
                     <p className="font-bold text-slate-900 text-xs sm:text-sm">
                       {activeRecord.bankAccountHolder || 'Chủ ví'}
                     </p>
-                    <p className="text-[11px] text-slate-400 font-mono truncate max-w-[180px]">
-                      {activeRecord.accountId}
+                    <p className="text-[11px] text-slate-400 truncate max-w-[180px]">
+                      {activeRecord.bankName}
                     </p>
                   </div>
                 </div>
 
                 <div className="space-y-2 text-xs">
-                  <div className="flex items-center justify-between py-1 border-b border-slate-50">
-                    <span className="text-slate-400">Mã yêu cầu:</span>
-                    <span className="font-mono font-bold text-slate-800">WD-{activeRecord.id.slice(-5).toUpperCase()}</span>
-                  </div>
                   <div className="flex items-center justify-between py-1 border-b border-slate-50">
                     <span className="text-slate-400">Số tiền rút:</span>
                     <span className="font-extrabold text-blue-600 text-sm">{money(activeRecord.amount)}</span>
@@ -723,10 +707,10 @@ function AccountantWithdrawalsContent() {
                     Nội dung chuyển khoản (bắt buộc)
                   </span>
                   <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono font-bold text-slate-900">
-                    <span>UNINET WD-{activeRecord.id.slice(-5).toUpperCase()}</span>
+                    <span>UNINET CHI TRA RUT TIEN</span>
                     <button
                       type="button"
-                      onClick={() => copyMemo(`UNINET WD-${activeRecord.id.slice(-5).toUpperCase()}`)}
+                      onClick={() => copyMemo('UNINET CHI TRA RUT TIEN')}
                       className="text-slate-400 hover:text-blue-600 inline-flex items-center gap-1 text-[11px]"
                       title="Sao chép nội dung"
                     >
@@ -861,7 +845,7 @@ function AccountantWithdrawalsContent() {
         >
           <div className="space-y-4 text-sm">
             <p className="text-xs text-slate-600">
-              Vui lòng nhập lý do từ chối yêu cầu rút tiền của <strong>{activeRecord.bankAccountHolder}</strong> (WD-{activeRecord.id.slice(-5).toUpperCase()}). Số tiền {money(activeRecord.amount)} sẽ được hoàn lại vào số dư khả dụng trong ví của Assessor.
+              Vui lòng nhập lý do từ chối yêu cầu rút tiền của <strong>{activeRecord.bankAccountHolder}</strong>. Số tiền {money(activeRecord.amount)} sẽ được hoàn lại vào số dư khả dụng trong ví của Assessor.
             </p>
 
             <div>

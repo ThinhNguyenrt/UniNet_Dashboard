@@ -147,10 +147,6 @@ export function FinanceActionDialog({
               <span className="text-slate-500">Số tiền:</span>
               <span className="text-base font-bold text-slate-900">{money(action.row.amount)}</span>
             </div>
-            <div className="mt-2 text-xs text-slate-500 break-all">
-              <span className="font-semibold text-slate-600">Mã: </span>
-              <span className="font-mono">{action.row.id}</span>
-            </div>
             {'bankAccountNumber' in action.row && (
               <div className="mt-2 pt-2 border-t border-slate-200/60 text-xs text-slate-600 space-y-0.5">
                 <p>
