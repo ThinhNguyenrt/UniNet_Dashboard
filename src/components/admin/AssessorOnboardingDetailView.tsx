@@ -659,9 +659,9 @@ export const AssessorOnboardingDetailView: React.FC<AssessorOnboardingDetailView
               </div>
             )}
             <div className="flex justify-between gap-4 py-1 border-b border-slate-50">
-              <span className="text-slate-500 shrink-0">Tài khoản thẩm định viên (ID):</span>
-              <span className="font-mono text-[11px] text-slate-700 text-right break-all">
-                {detail.accountId || '—'}
+              <span className="text-slate-500 shrink-0">Tài khoản thẩm định viên:</span>
+              <span className="font-medium text-slate-700 text-right">
+                {detail.accountId ? 'Đã tạo tài khoản' : 'Chưa tạo tài khoản'}
               </span>
             </div>
             <div className="flex justify-between gap-4 py-1">
@@ -762,9 +762,9 @@ export const AssessorOnboardingDetailView: React.FC<AssessorOnboardingDetailView
             </div>
 
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-              <span className="text-slate-500 block">Người xét duyệt (Account ID):</span>
-              <span className="font-mono text-[11px] text-slate-700 block break-all">
-                {detail.reviewedByAccountId || '—'}
+              <span className="text-slate-500 block">Người xét duyệt:</span>
+              <span className="font-semibold text-slate-800 block">
+                {detail.reviewedByAccountId ? 'Quản trị viên hệ thống' : 'Chưa xét duyệt'}
               </span>
             </div>
 

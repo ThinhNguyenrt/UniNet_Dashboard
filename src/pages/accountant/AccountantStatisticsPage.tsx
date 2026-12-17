@@ -401,7 +401,7 @@ function AccountantStatisticsContent() {
               <thead className="bg-slate-50 text-slate-500 font-semibold uppercase text-[11px]">
                 <tr>
                   <th className="p-3.5">Thời gian</th>
-                  <th className="p-3.5">Mã & Khách hàng</th>
+                  <th className="p-3.5">Khách hàng</th>
                   <th className="p-3.5">Gói dịch vụ</th>
                   <th className="p-3.5">Số tiền</th>
                   <th className="p-3.5">Phương thức</th>
@@ -422,7 +422,9 @@ function AccountantStatisticsContent() {
 
                       <td className="p-3.5">
                         <p className="font-semibold text-slate-900">{p.fullName || p.email}</p>
-                        <p className="text-[11px] font-mono text-slate-400 mt-0.5">{p.id.slice(0, 13)}…</p>
+                        {p.fullName && p.email && (
+                          <p className="text-[11px] text-slate-400 mt-0.5">{p.email}</p>
+                        )}
                       </td>
 
                       <td className="p-3.5 font-medium text-slate-800">
@@ -491,10 +493,6 @@ function AccountantStatisticsContent() {
         >
           <div className="space-y-4 text-sm">
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5 text-xs sm:text-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500">Mã giao dịch:</span>
-                <span className="font-mono font-bold text-slate-900 break-all">{selectedPayment.id}</span>
-              </div>
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">Thời gian tạo:</span>
                 <span className="font-medium text-slate-800">

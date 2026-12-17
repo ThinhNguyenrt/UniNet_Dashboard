@@ -101,7 +101,6 @@ export const RevenuePage: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100">
               <tr>
-                <th className="p-3.5">Mã đơn</th>
                 <th className="p-3.5">Đối tác / Đơn vị</th>
                 <th className="p-3.5">Gói dịch vụ</th>
                 <th className="p-3.5">Số tiền</th>
@@ -110,7 +109,6 @@ export const RevenuePage: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-600">
               <tr>
-                <td className="p-3.5 font-mono font-medium text-slate-900">TXN-89402</td>
                 <td className="p-3.5 font-medium">Tập đoàn Viettel High-Tech</td>
                 <td className="p-3.5">Doanh nghiệp Pro 12 Tháng</td>
                 <td className="p-3.5 font-bold text-slate-900">36.000.000 ₫</td>
@@ -121,7 +119,6 @@ export const RevenuePage: React.FC = () => {
                 </td>
               </tr>
               <tr>
-                <td className="p-3.5 font-mono font-medium text-slate-900">TXN-89401</td>
                 <td className="p-3.5 font-medium">Đại học FPT Cần Thơ</td>
                 <td className="p-3.5">Đại học Standard</td>
                 <td className="p-3.5 font-bold text-slate-900">18.500.000 ₫</td>
@@ -132,7 +129,6 @@ export const RevenuePage: React.FC = () => {
                 </td>
               </tr>
               <tr>
-                <td className="p-3.5 font-mono font-medium text-slate-900">TXN-89400</td>
                 <td className="p-3.5 font-medium">Công ty Cổ phần VNG</td>
                 <td className="p-3.5">Gói Quảng bá Dự án</td>
                 <td className="p-3.5 font-bold text-slate-900">8.000.000 ₫</td>

@@ -44,7 +44,7 @@ export function ActivityLogsPage() {
         actorRole: 'Accountant',
         action: 'Xác nhận chuyển khoản rút tiền',
         actionType: 'financial',
-        target: 'Yêu cầu rút tiền WD-00241',
+        target: 'Yêu cầu rút tiền của Assessor',
         targetId: 'WD-00241',
         ipAddress: '14.241.120.55',
         details: 'Xác nhận thành công khoản chi 1.000.000 đ qua Vietcombank. Mã GD: FT260102001.',
@@ -58,7 +58,7 @@ export function ActivityLogsPage() {
         actorRole: 'Accountant',
         action: 'Lập lệnh chi rút tiền',
         actionType: 'financial',
-        target: 'Yêu cầu rút tiền WD-00240',
+        target: 'Yêu cầu rút tiền của Assessor Trần Thị B',
         targetId: 'WD-00240',
         ipAddress: '14.241.120.55',
         details: 'Khởi tạo lệnh chi cho Assessor Trần Thị B số tiền 500.000 đ.',
@@ -72,7 +72,7 @@ export function ActivityLogsPage() {
         actorRole: 'Accountant',
         action: 'Ghi nhận thu nhập ví',
         actionType: 'financial',
-        target: 'Ví Assessor #AS-8902',
+        target: 'Ví thu nhập Assessor',
         targetId: 'AS-8902',
         ipAddress: '14.241.120.55',
         details: 'Ghi có thu nhập 500.000 đ theo chứng từ INCOME-2026-001.',
@@ -160,7 +160,7 @@ export function ActivityLogsPage() {
         actorRole: 'Moderator',
         action: 'Phê duyệt dự án',
         actionType: 'review',
-        target: 'Dự án AI Agent Automation #PRJ-102',
+        target: 'Dự án AI Agent Automation',
         targetId: 'PRJ-102',
         ipAddress: '27.72.100.12',
         details: 'Hồ sơ dự án đầy đủ tiêu chuẩn và điều khoản bảo mật.',
@@ -174,7 +174,7 @@ export function ActivityLogsPage() {
         actorRole: 'Moderator',
         action: 'Ẩn bài viết cộng đồng',
         actionType: 'review',
-        target: 'Bài đăng thảo luận #POST-881',
+        target: 'Bài đăng thảo luận cộng đồng',
         targetId: 'POST-881',
         ipAddress: '27.72.100.12',
         details: 'Nội dung bài viết chứa từ khóa spam quảng cáo trái phép.',
@@ -188,7 +188,7 @@ export function ActivityLogsPage() {
         actorRole: 'Moderator',
         action: 'Giải quyết khiếu nại',
         actionType: 'review',
-        target: 'Khiếu nại bản quyền #CMP-012',
+        target: 'Khiếu nại bản quyền',
         targetId: 'CMP-012',
         ipAddress: '27.72.100.12',
         details: 'Đã liên hệ hai bên và làm rõ quyền sở hữu trí tuệ.',
@@ -248,7 +248,6 @@ export function ActivityLogsPage() {
     if (searchTerm.trim()) {
       const q = searchTerm.toLowerCase();
       return (
-        log.id.toLowerCase().includes(q) ||
         log.action.toLowerCase().includes(q) ||
         log.target.toLowerCase().includes(q) ||
         log.actorName.toLowerCase().includes(q) ||
@@ -432,10 +431,6 @@ export function ActivityLogsPage() {
         >
           <div className="space-y-4 text-sm">
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5 text-xs sm:text-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500">Mã sự kiện:</span>
-                <span className="font-mono font-bold text-slate-900">{selectedLog.id}</span>
-              </div>
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">Thời gian ghi nhận:</span>
                 <span className="font-medium text-slate-800">{selectedLog.timestamp}</span>

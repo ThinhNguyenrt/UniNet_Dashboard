@@ -78,8 +78,7 @@ export const EvidenceModerationPanel: React.FC<EvidenceModerationPanelProps> = (
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Phiên bản snapshot: v{evidenceModeration.version} | Mã kiểm duyệt:{' '}
-                <span className="font-mono">{evidenceModeration.id}</span>
+                Phiên bản snapshot: v{evidenceModeration.version}
               </p>
             </div>
           </div>
@@ -212,8 +211,8 @@ export const EvidenceModerationPanel: React.FC<EvidenceModerationPanelProps> = (
                 evidenceModeration.source.tasks.map((task, tIdx) => (
                   <div key={task.projectTaskId || tIdx} className="p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-800 font-mono">
-                        Nhiệm vụ #{tIdx + 1}: {task.projectTaskId}
+                      <span className="font-semibold text-slate-800">
+                        Nhiệm vụ #{tIdx + 1}
                       </span>
                       <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-700 font-medium">
                         {task.reports?.length || 0} báo cáo
