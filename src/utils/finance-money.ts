@@ -12,3 +12,18 @@ export function refundableVnd(amount: string, reserved: string): string {
   const available = minor(amount) - minor(reserved);
   return (available > 0n ? available / 100n : 0n).toString();
 }
+export function parseVndInteger(input: string): number | null {
+  const trimmed = input.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const parsed = BigInt(trimmed);
+  if (parsed <= 0n || parsed > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+  return Number(parsed);
+}
+export function vndStringToInteger(input: string): number | null {
+  const [whole, fraction = ''] = input.trim().split('.');
+  if (!/^\d+$/.test(whole)) return null;
+  if (fraction && !/^0*$/.test(fraction)) return null;
+  const parsed = BigInt(whole);
+  if (parsed <= 0n || parsed > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+  return Number(parsed);
+}
