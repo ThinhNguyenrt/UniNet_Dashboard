@@ -209,6 +209,7 @@ export const App: React.FC = () => {
             <Route index element={<Navigate to="statistics" replace />} />
             <Route path="statistics" element={<AccountantStatisticsPage />} />
             <Route path="withdrawals" element={<AccountantWithdrawalsPage />} />
+            <Route path="refunds" element={<AccountantRefundsPage />} />
             <Route path="financial-settings" element={<AccountantSettingsPage />} />
             <Route path="notifications" element={<NotificationsPage />} />
             <Route path="activity-logs" element={<ActivityLogsPage />} />
