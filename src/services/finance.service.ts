@@ -29,6 +29,14 @@ export interface FinanceSummary {
   walletIncome: string;
   pendingWithdrawals: string;
   refundsAwaitingReview: number;
+  verificationPlatformRevenue?: string;
+  verificationHeldAmount?: string;
+  verificationAssessorIncome?: string;
+}
+
+export interface VerificationCommission {
+  assessorRate: number;
+  uninetRate: number;
 }
 
 export interface Payment {
@@ -46,6 +54,8 @@ export interface Payment {
   type?: FinanceTransactionType | null;
   verificationId?: string | null;
   campaignId?: string | null;
+  appliedCommissionRate?: number | null;
+  verificationAssessorAmount?: string | null;
 }
 
 export interface Refund {
@@ -164,6 +174,22 @@ const base = '/admin/finance';
 export const financeService = {
   summary: async (signal?: AbortSignal) =>
     (await apiClient.get<FinanceSummary>(base + '/summary', { signal })).data,
+
+  getVerificationCommission: async (signal?: AbortSignal) =>
+    (
+      await apiClient.get<VerificationCommission>(
+        base + '/verification-commission',
+        { signal }
+      )
+    ).data,
+
+  setVerificationCommission: async (assessorRate: number) =>
+    (
+      await apiClient.put<VerificationCommission>(
+        base + '/verification-commission',
+        { assessorRate }
+      )
+    ).data,
 
   list: async <T>(
     kind: string,

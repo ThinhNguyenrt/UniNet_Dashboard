@@ -750,6 +750,8 @@ const VERIFICATION_PAYMENT_ERROR_MAP: Record<string, string> = {
     'Chỉ dự án đã hoàn thành mới đủ điều kiện thẩm định.',
   VERIFICATION_CONFLICT:
     'Hồ sơ vừa thay đổi. Vui lòng tải lại trước khi thử lại.',
+  VERIFICATION_COMMISSION_SNAPSHOT_MISSING:
+    'Giao dịch lịch sử chưa có thông tin hoa hồng. Vui lòng liên hệ bộ phận kế toán để đối soát.',
 };
 
 export function parseVerificationPaymentError(
