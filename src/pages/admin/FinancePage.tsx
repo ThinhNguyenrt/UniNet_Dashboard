@@ -29,6 +29,17 @@ import {
   FinanceActionDialog,
   type FinanceAction,
 } from '../../components/management/FinanceActionDialog';
+import {
+  PaymentSnapshotInline,
+  PaymentSnapshotSection,
+} from '../../components/management/PaymentSnapshotDetails';
+
+function formatOptionalSummaryMoney(value?: string | number): string {
+  if (value === undefined || value === null || String(value).trim() === '') {
+    return '—';
+  }
+  return money(value);
+}
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const formatLedgerSourceReference = (value?: string | null) => {
@@ -137,6 +148,7 @@ function FinanceContent({ initialTab }: { initialTab: FinanceTab }) {
 
   const [action, setAction] = useState<FinanceAction | null>(null);
   const [detail, setDetail] = useState<Withdrawal | null>(null);
+  const [paymentDetail, setPaymentDetail] = useState<Payment | null>(null);
   const [refundDetail, setRefundDetail] = useState<Refund | null>(null);
   const [error, setError] = useState('');
   const [exporting, setExporting] = useState(false);
@@ -202,11 +214,29 @@ function FinanceContent({ initialTab }: { initialTab: FinanceTab }) {
   };
 
   const cards: [string, keyof FinanceSummary][] = [
-    ['Thanh toán đã thu', 'paymentsReceived'],
-    ['Hoàn tiền đã trả', 'refundsPaid'],
-    ['Rút tiền đã trả', 'withdrawalsPaid'],
-    ['Thu nhập đã ghi nhận', 'walletIncome'],
-    ['Rút tiền đang giữ', 'pendingWithdrawals'],
+    ['Tổng tiền thanh toán đã thu', 'paymentsReceived'],
+    ['Đã hoàn tiền', 'refundsPaid'],
+    ['Đã chi trả rút tiền', 'withdrawalsPaid'],
+    ['Tổng thu nhập ví đã ghi nhận', 'walletIncome'],
+    ['Tiền đang chờ rút', 'pendingWithdrawals'],
+  ];
+
+  const verificationCards: [string, keyof FinanceSummary, string][] = [
+    [
+      'Tiền thẩm định đang tạm giữ',
+      'verificationHeldAmount',
+      'Đã thu chưa quyết toán, trừ hoàn tiền đã chi',
+    ],
+    [
+      'Doanh thu nền tảng từ thẩm định',
+      'verificationPlatformRevenue',
+      'Phần UniNet từ hồ sơ hoàn tất hợp lệ',
+    ],
+    [
+      'Hoa hồng thẩm định đã ghi nhận',
+      'verificationAssessorIncome',
+      'Tổng bút toán hoa hồng đã cộng ví',
+    ],
   ];
 
   const tabs: [FinanceTab, string][] = [
@@ -268,15 +298,32 @@ function FinanceContent({ initialTab }: { initialTab: FinanceTab }) {
       {summary.error ? (
         <ManagementError message={summary.error} retry={summary.reload} />
       ) : (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-5">
-          {cards.map(([label, key]) => (
-            <div key={key} className="rounded-2xl border border-slate-200 bg-white p-4">
-              <p className="text-xs text-slate-500">{label}</p>
-              <p className="mt-3 overflow-x-auto whitespace-nowrap text-xl font-bold text-slate-900">
-                {summary.data ? money(summary.data[key]) : '—'}
-              </p>
-            </div>
-          ))}
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-5">
+            {cards.map(([label, key]) => (
+              <div key={key} className="rounded-2xl border border-slate-200 bg-white p-4">
+                <p className="text-xs text-slate-500">{label}</p>
+                <p className="mt-3 overflow-x-auto whitespace-nowrap text-xl font-bold text-slate-900">
+                  {summary.data ? formatOptionalSummaryMoney(summary.data[key]) : '—'}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            {verificationCards.map(([label, key, hint]) => (
+              <div
+                key={key}
+                className="rounded-2xl border border-sky-200/80 bg-sky-50/40 p-4"
+              >
+                <p className="text-xs font-medium text-sky-900">{label}</p>
+                <p className="mt-2 overflow-x-auto whitespace-nowrap text-xl font-bold text-slate-900">
+                  {summary.data ? formatOptionalSummaryMoney(summary.data[key]) : '—'}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-500">{hint}</p>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -474,6 +521,7 @@ function FinanceContent({ initialTab }: { initialTab: FinanceTab }) {
                         <p className="mt-1 text-xs text-slate-400">
                           {p.packageName} · {formatDate(p.createdAt)}
                         </p>
+                        <PaymentSnapshotInline payment={p} />
                       </td>
                       <td className="p-4">
                         <p className="font-semibold">{money(p.amount)}</p>
@@ -488,14 +536,24 @@ function FinanceContent({ initialTab }: { initialTab: FinanceTab }) {
                         </p>
                       </td>
                       <td className="p-4">
-                        {canCreateRefund && (
+                        <div className="flex flex-wrap items-center gap-2">
                           <button
                             className={managementButton}
-                            onClick={() => setAction({ kind: 'refund-create', row: p })}
+                            aria-label="Xem chi tiết giao dịch thanh toán"
+                            onClick={() => setPaymentDetail(p)}
                           >
-                            Tạo hoàn tiền
+                            <Eye size={15} />
+                            Chi tiết
                           </button>
-                        )}
+                          {canCreateRefund && (
+                            <button
+                              className={managementButton}
+                              onClick={() => setAction({ kind: 'refund-create', row: p })}
+                            >
+                              Tạo hoàn tiền
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -702,6 +760,41 @@ function FinanceContent({ initialTab }: { initialTab: FinanceTab }) {
               </div>
             ))}
           </dl>
+        </ManagementDialog>
+      )}
+
+      {paymentDetail && (
+        <ManagementDialog
+          title="Chi tiết giao dịch thanh toán"
+          onClose={() => setPaymentDetail(null)}
+        >
+          <div className="space-y-4 text-sm">
+            <dl className="space-y-3">
+              {[
+                ['Người thanh toán', paymentDetail.fullName || paymentDetail.email],
+                ['Email', paymentDetail.email],
+                [
+                  'Loại giao dịch',
+                  paymentDetail.type !== undefined && paymentDetail.type !== null
+                    ? typeLabels[paymentDetail.type]?.label || 'Không xác định'
+                    : 'Dữ liệu cũ',
+                ],
+                ['Gói dịch vụ', paymentDetail.packageName],
+                ['Số tiền', money(paymentDetail.amount)],
+                ['Đã giữ hoàn', money(paymentDetail.reservedRefund)],
+                ['Trạng thái', paymentStates[paymentDetail.status] || 'Không xác định'],
+                ['Phương thức', paymentDetail.paymentMethod || 'PayOS'],
+                ['Mã tham chiếu', paymentDetail.paymentRef],
+                ['Thời gian tạo', formatDate(paymentDetail.createdAt)],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-slate-500">{label}</dt>
+                  <dd className="break-words font-medium">{value || '—'}</dd>
+                </div>
+              ))}
+            </dl>
+            <PaymentSnapshotSection payment={paymentDetail} />
+          </div>
         </ManagementDialog>
       )}
 

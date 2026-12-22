@@ -32,6 +32,10 @@ export const FINANCE_ERROR_MESSAGES: Record<string, string> = {
     'Giao dịch có nhiều tài khoản nguồn, không được tự gộp thành một tài khoản. Vui lòng chuyển xử lý ngoại lệ/đối soát nguồn.',
   PAYMENT_SOURCE_MISMATCH:
     'Thông tin tài khoản nguồn không khớp với giao dịch. Tuyệt đối không xác nhận thủ công.',
+  VERIFICATION_COMMISSION_INVALID:
+    'Tỷ lệ hoa hồng phải là số nguyên từ 0 đến 100.',
+  VERIFICATION_COMMISSION_SNAPSHOT_MISSING:
+    'Giao dịch lịch sử chưa có thông tin hoa hồng. Vui lòng liên hệ bộ phận kế toán để đối soát.',
 };
 
 export const PAYMENT_SOURCE_DIAGNOSTIC_CODES = {
@@ -90,6 +94,41 @@ export function getFinanceErrorMessage(
     }
   }
   return getApiErrorMessage(error, fallbackMessage);
+}
+
+export function getVerificationCommissionErrorMessage(
+  error: unknown,
+  action: 'load' | 'save'
+): string {
+  const fallback =
+    action === 'load'
+      ? 'Không thể tải tỷ lệ hoa hồng. Vui lòng thử lại.'
+      : 'Không thể lưu tỷ lệ hoa hồng. Vui lòng thử lại.';
+
+  if (!axios.isAxiosError(error)) {
+    return fallback;
+  }
+
+  const status = error.response?.status;
+  const code = extractFinanceErrorCode(error);
+
+  if (code === 'VERIFICATION_COMMISSION_INVALID') {
+    return FINANCE_ERROR_MESSAGES.VERIFICATION_COMMISSION_INVALID;
+  }
+  if (status === 401) {
+    return 'Phiên đăng nhập đã hết hạn.';
+  }
+  if (status === 403) {
+    return 'Bạn không có quyền xem hoặc cập nhật tỷ lệ hoa hồng.';
+  }
+  if (status === 400) {
+    return 'Vui lòng nhập tỷ lệ hoa hồng hợp lệ.';
+  }
+  if (!error.response || (status !== undefined && status >= 500)) {
+    return fallback;
+  }
+
+  return getApiErrorMessage(error, fallback);
 }
 
 /**
