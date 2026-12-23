@@ -1,4 +1,10 @@
-import { apiClient } from './api';
+import axios from 'axios';
+import { apiClient, getApiErrorMessage } from './api';
+import {
+  ASSESSOR_STATS_ERROR_MESSAGES,
+  type AssessorStatistics,
+  type AssessorStatisticsPage,
+} from '../types/assessor-statistics';
 import type {
   AssignmentsResponse,
   AssignmentDetailResponse,
@@ -123,6 +129,94 @@ export const adminAssignmentsService = {
       data
     );
     return response.data;
+  },
+
+  /**
+   * Thống kê toàn bộ Assessor có phân trang (Admin active + verification.evidence.review)
+   * GET /api/assignments/statistics?page=1&pageSize=10
+   */
+  async getStatistics(
+    page = 1,
+    pageSize = 10,
+    signal?: AbortSignal
+  ): Promise<AssessorStatisticsPage> {
+    const clampedPage = Math.max(1, Math.floor(page));
+    const clampedPageSize = Math.min(100, Math.max(1, Math.floor(pageSize)));
+    const response = await apiClient.get<AssessorStatisticsPage>(
+      '/assignments/statistics',
+      {
+        params: { page: clampedPage, pageSize: clampedPageSize },
+        signal,
+      }
+    );
+    return response.data;
+  },
+
+  /**
+   * Thống kê chi tiết một Assessor theo UserProfile.Id (không phải AccountId)
+   * GET /api/assignments/statistics/{assessorId}
+   */
+  async getAssessorStatistics(
+    assessorId: string,
+    signal?: AbortSignal
+  ): Promise<AssessorStatistics> {
+    const response = await apiClient.get<AssessorStatistics>(
+      `/assignments/statistics/${encodeURIComponent(assessorId)}`,
+      { signal }
+    );
+    return response.data;
+  },
+
+  /**
+   * Trích xuất lỗi API thống kê Assessor theo đúng mã lỗi BE
+   */
+  extractStatisticsError(error: unknown): {
+    code?: string;
+    status?: number;
+    message: string;
+  } {
+    if (axios.isAxiosError(error)) {
+      const status = error.response?.status;
+      const data = error.response?.data as { code?: string; message?: string } | undefined;
+      const code = data?.code?.trim();
+
+      if (code && ASSESSOR_STATS_ERROR_MESSAGES[code]) {
+        return { code, status, message: ASSESSOR_STATS_ERROR_MESSAGES[code] };
+      }
+      if (status === 403) {
+        return {
+          code: code || 'FORBIDDEN',
+          status,
+          message: ASSESSOR_STATS_ERROR_MESSAGES.FORBIDDEN,
+        };
+      }
+      if (status === 404) {
+        return {
+          code: code || 'ASSESSOR_NOT_FOUND',
+          status,
+          message:
+            code === 'ASSESSOR_NOT_FOUND'
+              ? ASSESSOR_STATS_ERROR_MESSAGES.ASSESSOR_NOT_FOUND
+              : 'Endpoint thống kê thẩm định chưa sẵn sàng hoặc không tìm thấy dữ liệu.',
+        };
+      }
+      if (status === 401) {
+        return {
+          code: code || 'UNAUTHORIZED',
+          status,
+          message: ASSESSOR_STATS_ERROR_MESSAGES.UNAUTHORIZED,
+        };
+      }
+      return {
+        code,
+        status,
+        message: data?.message || getApiErrorMessage(error, 'Không thể tải thống kê thẩm định viên.'),
+      };
+    }
+    return {
+      message:
+        error instanceof Error ? error.message : 'Không thể tải thống kê thẩm định viên.',
+    };
   },
 };
 
