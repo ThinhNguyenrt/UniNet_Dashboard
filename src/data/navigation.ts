@@ -113,6 +113,14 @@ export const roleNavigationConfig: Record<UserRole, NavigationItem[]> = {
       sectionIcon: Users,
     },
     {
+      id: "admin-assessor-statistics",
+      label: "Thống kê thẩm định",
+      path: "/admin/assessor-statistics",
+      icon: BarChart3,
+      section: "QUẢN LÝ & XÁC MINH",
+      sectionIcon: Users,
+    },
+    {
       id: "admin-assessor-onboardings",
       label: "Hồ sơ assessor",
       path: "/admin/assessor-onboardings",

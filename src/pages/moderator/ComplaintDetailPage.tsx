@@ -20,11 +20,14 @@ import { communityReportService } from '../../services/community-report.service'
 import {
   ContentReportStatus,
   PostStatus,
-  contentReportStatusLabels,
+  REVIEW_SUCCESS_MESSAGES,
+  getContentReportStatusLabel,
   postStatusLabels,
   type ContentReportResponse,
+  type ContentReportTargetType,
 } from '../../types/community-report';
 import { ManagementSkeleton } from '../../components/management/ManagementUI';
+import { ReportedProjectDetailView } from '../../components/complaints/ReportedProjectDetailView';
 
 export const ComplaintDetailPage: React.FC = () => {
   const { reportId } = useParams<{ reportId: string }>();
@@ -37,7 +40,7 @@ export const ComplaintDetailPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Success / notification message
+  // Success / notification banner
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'info' | 'error';
     text: string;
@@ -59,40 +62,65 @@ export const ComplaintDetailPage: React.FC = () => {
 
   const rolePrefix = currentUser?.role === 'admin' ? '/admin' : '/moderator';
 
-  // Load report detail
-  const loadDetail = useCallback(async () => {
-    if (!reportId) {
-      setErrorMessage('Đường dẫn báo cáo không hợp lệ.');
-      setIsLoading(false);
-      return;
-    }
+  const isProjectReport =
+    report?.targetType === 'Project' ||
+    (report?.postId === null && Boolean(report?.projectId));
 
+  const targetType: ContentReportTargetType = isProjectReport ? 'Project' : 'Post';
+
+  const [reloadKey, setReloadKey] = useState<number>(0);
+
+  // Load report detail using community report endpoint only
+  const loadDetail = useCallback(() => {
     setIsLoading(true);
     setErrorMessage(null);
-    try {
-      const data = await communityReportService.getReportById(reportId);
-      setReport(data);
-    } catch (err: unknown) {
-      const businessErr = communityReportService.extractBusinessError(err);
-      if (businessErr.status === 404) {
-        setErrorMessage('Không tìm thấy báo cáo vi phạm yêu cầu. Báo cáo có thể đã bị xóa hoặc chưa sẵn sàng.');
-      } else if (businessErr.status === 403) {
-        setErrorMessage('Tài khoản không có quyền kiểm duyệt báo cáo vi phạm.');
-      } else {
-        setErrorMessage(businessErr.message || 'Không thể tải thông tin chi tiết báo cáo.');
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [reportId]);
+    setReloadKey((k) => k + 1);
+  }, []);
 
   useEffect(() => {
-    if (isAllowedRole && hasPermission) {
-      loadDetail();
-    }
-  }, [loadDetail, isAllowedRole, hasPermission]);
+    if (!isAllowedRole || !hasPermission) return;
+    let ignore = false;
+    const controller = new AbortController();
 
-  // Handle Review Decision submit (Called strictly after clicking confirm inside popup)
+    async function load() {
+      if (!reportId) {
+        if (!ignore) {
+          setErrorMessage('Đường dẫn báo cáo không hợp lệ.');
+          setIsLoading(false);
+        }
+        return;
+      }
+
+      try {
+        const data = await communityReportService.getReportById(reportId, controller.signal);
+        if (!ignore) {
+          setReport(data);
+          setErrorMessage(null);
+        }
+      } catch (err: unknown) {
+        if (!ignore && !controller.signal.aborted) {
+          const businessErr = communityReportService.extractBusinessError(err);
+          if (businessErr.status === 404 && !businessErr.code) {
+            setErrorMessage('Không tìm thấy báo cáo.');
+          } else {
+            setErrorMessage(businessErr.message || 'Không thể tải thông tin chi tiết báo cáo.');
+          }
+        }
+      } finally {
+        if (!ignore && !controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    load();
+    return () => {
+      ignore = true;
+      controller.abort();
+    };
+  }, [reportId, reloadKey, isAllowedRole, hasPermission]);
+
+  // Handle Review Decision submit
   const handleConfirmReview = async () => {
     if (!report || !pendingDecision) return;
 
@@ -101,27 +129,49 @@ export const ComplaintDetailPage: React.FC = () => {
     setPopupError(null);
 
     try {
-      const updated = await communityReportService.reviewReport(report.id, isViolation);
-      setReport(updated);
+      await communityReportService.reviewReport(report.id, isViolation);
       setPendingDecision(null);
 
-      const decisionText = isViolation
-        ? 'Đã xác nhận bài đăng vi phạm. Bài đăng đã được chuyển sang trạng thái ẩn khỏi cộng đồng.'
-        : 'Đã xác nhận bài đăng không vi phạm. Trạng thái bài đăng được giữ nguyên.';
       setFeedback({
         type: 'success',
-        text: decisionText,
+        text: isViolation
+          ? REVIEW_SUCCESS_MESSAGES.violation
+          : REVIEW_SUCCESS_MESSAGES.noViolation,
       });
+
+      // PATCH response does not include full `project`, so refetch GET detail
+      await loadDetail();
     } catch (err: unknown) {
       const businessErr = communityReportService.extractBusinessError(err);
 
-      // Handle 409 REPORT_ALREADY_REVIEWED as required:
-      // "Với 409, đóng popup và tải lại dữ liệu theo trạng thái mới nhất."
-      if (businessErr.status === 409 || businessErr.code === 'REPORT_ALREADY_REVIEWED') {
+      // 409 REPORT_ALREADY_REVIEWED -> close modal, notify, reload detail
+      if (businessErr.code === 'REPORT_ALREADY_REVIEWED') {
         setPendingDecision(null);
         setFeedback({
           type: 'info',
-          text: 'Báo cáo này đã được kiểm duyệt trước đó. Đang tải lại dữ liệu mới nhất...',
+          text: businessErr.message,
+        });
+        await loadDetail();
+        return;
+      }
+
+      // 409 PROJECT_VERIFICATION_PROTECTED -> keep report Open, notify clearly, reload detail
+      if (businessErr.code === 'PROJECT_VERIFICATION_PROTECTED') {
+        setPendingDecision(null);
+        setFeedback({
+          type: 'error',
+          text: businessErr.message,
+        });
+        await loadDetail();
+        return;
+      }
+
+      // Other 409 fallback
+      if (businessErr.status === 409) {
+        setPendingDecision(null);
+        setFeedback({
+          type: 'info',
+          text: businessErr.message,
         });
         await loadDetail();
         return;
@@ -133,7 +183,6 @@ export const ComplaintDetailPage: React.FC = () => {
     }
   };
 
-  // Date formatter
   const formatDate = (isoString: string): string => {
     try {
       const d = new Date(isoString);
@@ -148,28 +197,31 @@ export const ComplaintDetailPage: React.FC = () => {
     }
   };
 
-  // Render report status badge
-  const renderReportStatusBadge = (status: ContentReportStatus) => {
+  const renderReportStatusBadge = (
+    status: ContentReportStatus,
+    currentTarget: ContentReportTargetType
+  ) => {
+    const label = getContentReportStatusLabel(status, currentTarget);
     switch (status) {
       case ContentReportStatus.Open:
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
             <Clock className="w-3.5 h-3.5 text-amber-600" />
-            {contentReportStatusLabels[ContentReportStatus.Open]}
+            {label}
           </span>
         );
       case ContentReportStatus.Resolved:
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-            {contentReportStatusLabels[ContentReportStatus.Resolved]}
+            {label}
           </span>
         );
       case ContentReportStatus.Dismissed:
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
             <XCircle className="w-3.5 h-3.5 text-rose-600" />
-            {contentReportStatusLabels[ContentReportStatus.Dismissed]}
+            {label}
           </span>
         );
       default:
@@ -177,8 +229,7 @@ export const ComplaintDetailPage: React.FC = () => {
     }
   };
 
-  // Render post status badge
-  const renderPostStatusBadge = (postStatus: PostStatus, isDeleted: boolean) => {
+  const renderPostStatusBadge = (postStatus: PostStatus | null, isDeleted: boolean) => {
     return (
       <div className="flex flex-wrap items-center gap-2">
         {isDeleted && (
@@ -219,14 +270,13 @@ export const ComplaintDetailPage: React.FC = () => {
     );
   };
 
-  // Permission checks
   if (!isAllowedRole) {
     return (
       <div className="p-8 bg-white border border-slate-200 rounded-2xl text-center space-y-3">
         <ShieldAlert className="w-12 h-12 text-rose-500 mx-auto" />
         <h2 className="text-lg font-bold text-slate-900">Không có quyền truy cập</h2>
         <p className="text-sm text-slate-500 max-w-md mx-auto">
-          Chức năng xử lý báo cáo bài đăng cộng đồng chỉ dành cho Quản trị viên và Kiểm duyệt viên.
+          Chức năng xử lý báo cáo chỉ dành cho Quản trị viên và Kiểm duyệt viên.
         </p>
         <Link
           to="/"
@@ -248,7 +298,11 @@ export const ComplaintDetailPage: React.FC = () => {
         <ShieldAlert className="w-12 h-12 text-rose-500 mx-auto" />
         <h2 className="text-lg font-bold text-rose-900">Thiếu quyền kiểm duyệt</h2>
         <p className="text-sm text-slate-600 max-w-md mx-auto">
-          Tài khoản của bạn không có quyền kiểm duyệt cộng đồng (<code className="bg-slate-100 px-1.5 py-0.5 rounded text-rose-700 font-mono">community.review</code>).
+          Tài khoản của bạn không có quyền kiểm duyệt cộng đồng (
+          <code className="bg-slate-100 px-1.5 py-0.5 rounded text-rose-700 font-mono">
+            community.review
+          </code>
+          ).
         </p>
         <button
           type="button"
@@ -261,44 +315,45 @@ export const ComplaintDetailPage: React.FC = () => {
     );
   }
 
+  const backUrl = `${rolePrefix}/complaints?targetType=${targetType}`;
+
   return (
     <div className="space-y-6">
       {/* Navigation Header */}
       <div>
         <nav className="text-xs text-slate-400 mb-2 flex items-center gap-1.5">
-          <Link
-            to={`${rolePrefix}/complaints`}
-            className="text-blue-600 hover:underline flex items-center gap-1"
-          >
+          <Link to={backUrl} className="text-blue-600 hover:underline flex items-center gap-1">
             <ArrowLeft className="w-3 h-3" />
             <span>Quay lại danh sách khiếu nại</span>
           </Link>
           <span className="text-slate-300">/</span>
-          <span className="text-slate-700 font-medium">Chi tiết báo cáo</span>
+          <span className="text-slate-700 font-medium">
+            {isProjectReport ? 'Chi tiết báo cáo dự án' : 'Chi tiết báo cáo bài đăng'}
+          </span>
         </nav>
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
               <ShieldAlert className="w-7 h-7 text-blue-600" />
-              Chi tiết báo cáo bài đăng
+              {isProjectReport ? 'Chi tiết báo cáo dự án' : 'Chi tiết báo cáo bài đăng'}
             </h1>
             <p className="text-xs text-slate-500 mt-1">
-              Kiểm tra nội dung vi phạm và đưa ra quyết định xử lý
+              {isProjectReport
+                ? 'Kiểm tra thông tin dự án bị báo cáo và đưa ra quyết định xử lý.'
+                : 'Kiểm tra nội dung vi phạm và đưa ra quyết định xử lý.'}
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={loadDetail}
-              disabled={isLoading}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-blue-600' : ''}`} />
-              Làm mới
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => loadDetail()}
+            disabled={isLoading}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 self-start sm:self-center"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-blue-600' : ''}`} />
+            Làm mới
+          </button>
         </div>
       </div>
 
@@ -317,7 +372,11 @@ export const ComplaintDetailPage: React.FC = () => {
             {feedback.type === 'success' ? (
               <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
             ) : (
-              <AlertTriangle className="w-4 h-4 text-blue-600 flex-shrink-0" />
+              <AlertTriangle
+                className={`w-4 h-4 flex-shrink-0 ${
+                  feedback.type === 'error' ? 'text-rose-600' : 'text-blue-600'
+                }`}
+              />
             )}
             <span>{feedback.text}</span>
           </div>
@@ -345,13 +404,13 @@ export const ComplaintDetailPage: React.FC = () => {
           <div className="flex items-center justify-center gap-3 pt-2">
             <button
               type="button"
-              onClick={loadDetail}
+              onClick={() => loadDetail()}
               className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs"
             >
               Thử lại
             </button>
             <Link
-              to={`${rolePrefix}/complaints`}
+              to={backUrl}
               className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold"
             >
               Quay lại danh sách
@@ -360,8 +419,8 @@ export const ComplaintDetailPage: React.FC = () => {
         </div>
       ) : report ? (
         <div className="space-y-6">
-          {/* Soft-deleted post warning banner */}
-          {report.isPostDeleted && (
+          {/* Soft-deleted post warning banner (Post only) */}
+          {!isProjectReport && report.isPostDeleted && (
             <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-800 flex items-center gap-3">
               <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0" />
               <div>
@@ -373,99 +432,109 @@ export const ComplaintDetailPage: React.FC = () => {
             </div>
           )}
 
-          {/* Grid layout: Left is post content, Right is report metadata & actions */}
+          {/* Grid layout: Left content, Right report metadata & actions */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Left 2 cols: Reported Post Info */}
+            {/* Left 2 cols: Project or Post content */}
             <div className="lg:col-span-2 space-y-6">
-              {/* Post Content Card */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-5">
-                <div className="flex items-start justify-between border-b border-slate-100 pb-4 gap-4">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                      Nội dung bài đăng bị báo cáo
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-full bg-blue-50 text-blue-700 font-bold flex items-center justify-center text-xs">
-                        {(report.authorName || 'U').charAt(0).toUpperCase()}
+              {isProjectReport ? (
+                <ReportedProjectDetailView
+                  project={report.project}
+                  fallbackTitle={report.projectTitle}
+                  fallbackStatus={report.projectStatus}
+                  fallbackAuthor={report.authorName}
+                  fallbackDescription={report.description}
+                  onPreviewImage={setPreviewImageUrl}
+                />
+              ) : (
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-5">
+                  <div className="flex items-start justify-between border-b border-slate-100 pb-4 gap-4">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                        Nội dung bài đăng bị báo cáo
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-full bg-blue-50 text-blue-700 font-bold flex items-center justify-center text-xs">
+                          {(report.authorName || 'U').charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <p className="text-xs font-bold text-slate-900">
+                            {report.authorName?.trim() || 'Người dùng ẩn danh'}
+                          </p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="text-xs font-bold text-slate-900">
-                          {report.authorName?.trim() || 'Người dùng ẩn danh'}
-                        </p>
-                      </div>
+                    </div>
+
+                    <div className="text-right">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                        Trạng thái bài
+                      </span>
+                      {renderPostStatusBadge(report.postStatus, report.isPostDeleted)}
                     </div>
                   </div>
 
-                  <div className="text-right">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                      Trạng thái bài
-                    </span>
-                    {renderPostStatusBadge(report.postStatus, report.isPostDeleted)}
-                  </div>
-                </div>
-
-                {/* Text Description */}
-                <div className="space-y-2">
-                  <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                    <FileText className="w-3.5 h-3.5 text-blue-600" />
-                    Nội dung văn bản:
-                  </span>
-                  <div className="p-4 bg-slate-50 border border-slate-200/80 rounded-xl text-xs text-slate-800 whitespace-pre-wrap leading-relaxed font-normal min-h-[90px]">
-                    {report.description?.trim() ? (
-                      report.description
-                    ) : (
-                      <span className="italic text-slate-400">
-                        (Bài viết này không có nội dung văn bản)
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Media Images */}
-                {report.mediaUrls && report.mediaUrls.length > 0 && (
+                  {/* Text Description */}
                   <div className="space-y-2">
                     <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                      <ImageIcon className="w-3.5 h-3.5 text-blue-600" />
-                      Hình ảnh đính kèm ({report.mediaUrls.length}):
+                      <FileText className="w-3.5 h-3.5 text-blue-600" />
+                      Nội dung văn bản:
                     </span>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                      {report.mediaUrls.map((url, idx) => (
-                        <div
-                          key={idx}
-                          onClick={() => setPreviewImageUrl(url)}
-                          className="relative aspect-video rounded-xl overflow-hidden border border-slate-200 bg-slate-100 group cursor-pointer"
-                        >
-                          <img
-                            src={url}
-                            alt={`Đính kèm ${idx + 1}`}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                            onError={e => {
-                              (e.currentTarget as HTMLImageElement).src =
-                                'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100%" height="100%" fill="%23eee"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="%23aaa" font-size="12">Lỗi tải ảnh</text></svg>';
-                            }}
-                          />
-                          <div className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/30 transition-colors flex items-center justify-center">
-                            <span className="opacity-0 group-hover:opacity-100 bg-white/90 text-slate-900 text-[10px] font-semibold px-2 py-1 rounded-md shadow-xs transition-opacity">
-                              Xem ảnh lớn
-                            </span>
-                          </div>
-                        </div>
-                      ))}
+                    <div className="p-4 bg-slate-50 border border-slate-200/80 rounded-xl text-xs text-slate-800 whitespace-pre-wrap leading-relaxed font-normal min-h-[90px]">
+                      {report.description?.trim() ? (
+                        report.description
+                      ) : (
+                        <span className="italic text-slate-400">
+                          (Bài viết này không có nội dung văn bản)
+                        </span>
+                      )}
                     </div>
                   </div>
-                )}
-              </div>
+
+                  {/* Media Images */}
+                  {report.mediaUrls && report.mediaUrls.length > 0 && (
+                    <div className="space-y-2">
+                      <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                        <ImageIcon className="w-3.5 h-3.5 text-blue-600" />
+                        Hình ảnh đính kèm ({report.mediaUrls.length}):
+                      </span>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {report.mediaUrls.map((url, idx) => (
+                          <div
+                            key={idx}
+                            onClick={() => setPreviewImageUrl(url)}
+                            className="relative aspect-video rounded-xl overflow-hidden border border-slate-200 bg-slate-100 group cursor-pointer"
+                          >
+                            <img
+                              src={url}
+                              alt={`Đính kèm ${idx + 1}`}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                              onError={(e) => {
+                                (e.currentTarget as HTMLImageElement).src =
+                                  'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100%" height="100%" fill="%23eee"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="%23aaa" font-size="12">Lỗi tải ảnh</text></svg>';
+                              }}
+                            />
+                            <div className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/30 transition-colors flex items-center justify-center">
+                              <span className="opacity-0 group-hover:opacity-100 bg-white/90 text-slate-900 text-[10px] font-semibold px-2 py-1 rounded-md shadow-xs transition-opacity">
+                                Xem ảnh lớn
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Right 1 col: Report Metadata & Review Decision Panel */}
             <div className="space-y-6">
               {/* Report Info Card */}
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4">
-                <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
+                <div className="border-b border-slate-100 pb-3 flex items-center justify-between gap-2">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                     Thông tin báo cáo
                   </h3>
-                  {renderReportStatusBadge(report.status)}
+                  {renderReportStatusBadge(report.status, targetType)}
                 </div>
 
                 {/* Reporter */}
@@ -514,31 +583,33 @@ export const ComplaintDetailPage: React.FC = () => {
                 {report.status === ContentReportStatus.Open ? (
                   <div className="space-y-3">
                     <p className="text-xs text-slate-500">
-                      Báo cáo này đang chờ bạn đưa ra quyết định xử lý. Vui lòng kiểm tra kỹ nội dung bài viết và lý do báo cáo trước khi xác nhận.
+                      {isProjectReport
+                        ? 'Báo cáo dự án đang chờ xử lý. Vui lòng kiểm tra đầy đủ thông tin dự án trước khi xác nhận.'
+                        : 'Báo cáo này đang chờ bạn đưa ra quyết định xử lý. Vui lòng kiểm tra kỹ nội dung bài viết và lý do báo cáo trước khi xác nhận.'}
                     </p>
 
                     <div className="space-y-2 pt-1">
-                      {/* Button: Không vi phạm */}
                       <button
                         type="button"
+                        disabled={isSubmitting}
                         onClick={() => {
                           setPopupError(null);
                           setPendingDecision('no_violation');
                         }}
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs rounded-xl border border-emerald-300 transition-colors shadow-xs"
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs rounded-xl border border-emerald-300 transition-colors shadow-xs disabled:opacity-50"
                       >
                         <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                         <span>Không vi phạm</span>
                       </button>
 
-                      {/* Button: Xác nhận vi phạm */}
                       <button
                         type="button"
+                        disabled={isSubmitting}
                         onClick={() => {
                           setPopupError(null);
                           setPendingDecision('violation');
                         }}
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs rounded-xl transition-colors shadow-xs"
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs rounded-xl transition-colors shadow-xs disabled:opacity-50"
                       >
                         <XCircle className="w-4 h-4 text-white" />
                         <span>Xác nhận vi phạm</span>
@@ -554,17 +625,23 @@ export const ComplaintDetailPage: React.FC = () => {
                           Đã xử lý: Không vi phạm
                         </div>
                         <p className="text-[11px] text-emerald-700">
-                          Báo cáo đã được xác nhận không vi phạm quy chuẩn. Trạng thái bài đăng được giữ nguyên.
+                          {isProjectReport
+                            ? 'Báo cáo đã được xác nhận không vi phạm. Trạng thái dự án được giữ nguyên.'
+                            : 'Báo cáo đã được xác nhận không vi phạm quy chuẩn. Trạng thái bài đăng được giữ nguyên.'}
                         </p>
                       </div>
                     ) : (
                       <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 space-y-1">
                         <div className="font-bold flex items-center gap-1.5">
                           <XCircle className="w-4 h-4 text-rose-600" />
-                          Đã xử lý: Xác nhận vi phạm
+                          {isProjectReport
+                            ? 'Đã xử lý: Vi phạm (đã xử lý ẩn)'
+                            : 'Đã xử lý: Xác nhận vi phạm'}
                         </div>
                         <p className="text-[11px] text-rose-700">
-                          Báo cáo đã được chấp thuận vi phạm. Bài đăng đã bị chuyển sang trạng thái ẩn khỏi bảng tin cộng đồng.
+                          {isProjectReport
+                            ? 'Báo cáo đã được xác nhận vi phạm. Dự án đã được chuyển sang trạng thái Đã ẩn và đóng tuyển thành viên.'
+                            : 'Báo cáo đã được chấp thuận vi phạm. Bài đăng đã bị chuyển sang trạng thái ẩn khỏi bảng tin cộng đồng.'}
                         </p>
                       </div>
                     )}
@@ -586,9 +663,8 @@ export const ComplaintDetailPage: React.FC = () => {
         >
           <div
             className="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-2xl p-6 space-y-5 my-8"
-            onClick={e => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
           >
-            {/* Modal Header */}
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
                 {pendingDecision === 'no_violation' ? (
@@ -603,7 +679,11 @@ export const ComplaintDetailPage: React.FC = () => {
                 <div>
                   <h3 className="text-base font-bold text-slate-900">
                     {pendingDecision === 'no_violation'
-                      ? 'Xác nhận bài đăng không vi phạm?'
+                      ? isProjectReport
+                        ? 'Xác nhận dự án không vi phạm?'
+                        : 'Xác nhận bài đăng không vi phạm?'
+                      : isProjectReport
+                      ? 'Xác nhận dự án vi phạm?'
                       : 'Xác nhận bài đăng vi phạm?'}
                   </h3>
                 </div>
@@ -620,11 +700,16 @@ export const ComplaintDetailPage: React.FC = () => {
               )}
             </div>
 
-            {/* Modal Body */}
-            <div className="text-xs text-slate-600 leading-relaxed">
+            <div className="text-xs text-slate-600 leading-relaxed space-y-2">
               {pendingDecision === 'no_violation' ? (
                 <p>
-                  Báo cáo sẽ được đánh dấu đã xử lý. Trạng thái hiển thị của bài được giữ như hiện tại.
+                  {isProjectReport
+                    ? 'Báo cáo sẽ được đánh dấu "Không vi phạm". Trạng thái của dự án được giữ nguyên như hiện tại.'
+                    : 'Báo cáo sẽ được đánh dấu đã xử lý. Trạng thái hiển thị của bài được giữ như hiện tại.'}
+                </p>
+              ) : isProjectReport ? (
+                <p>
+                  Khi xác nhận vi phạm, báo cáo sẽ chuyển sang trạng thái <strong>Vi phạm (đã xử lý ẩn)</strong>. Dự án sẽ bị chuyển sang trạng thái <strong>Đã ẩn</strong>, <strong>đóng tuyển thành viên</strong> và <strong>không thể đăng ký thẩm định</strong>. (Dự án đã đạt hoặc đang chờ thẩm định sẽ được hệ thống bảo vệ và từ chối ẩn.)
                 </p>
               ) : (
                 <p>
@@ -633,7 +718,6 @@ export const ComplaintDetailPage: React.FC = () => {
               )}
             </div>
 
-            {/* Popup Error */}
             {popupError && (
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-rose-600 flex-shrink-0" />
@@ -641,7 +725,6 @@ export const ComplaintDetailPage: React.FC = () => {
               </div>
             )}
 
-            {/* Modal Actions */}
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
                 type="button"
@@ -682,7 +765,7 @@ export const ComplaintDetailPage: React.FC = () => {
         >
           <div
             className="relative max-w-4xl max-h-[90vh] bg-white rounded-2xl overflow-hidden shadow-2xl p-2"
-            onClick={e => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
@@ -693,7 +776,7 @@ export const ComplaintDetailPage: React.FC = () => {
             </button>
             <img
               src={previewImageUrl}
-              alt="Xem trước ảnh bài đăng"
+              alt="Xem trước hình ảnh"
               className="max-h-[85vh] w-auto mx-auto object-contain rounded-xl"
             />
           </div>
@@ -704,4 +787,3 @@ export const ComplaintDetailPage: React.FC = () => {
 };
 
 export default ComplaintDetailPage;
-

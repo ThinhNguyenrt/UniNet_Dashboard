@@ -19,6 +19,8 @@ import { SpecializationsPage } from './pages/admin/SpecializationsPage';
 import { AdminProjectsPage } from './pages/admin/ProjectsPage';
 import { ProjectVerificationsPage } from './pages/admin/ProjectVerificationsPage';
 import { ProjectVerificationDetailPage } from './pages/admin/ProjectVerificationDetailPage';
+import { AssessorStatisticsPage } from './pages/admin/AssessorStatisticsPage';
+import { AssessorStatisticsDetailPage } from './pages/admin/AssessorStatisticsDetailPage';
 import { AssessorOnboardingsPage } from './pages/admin/AssessorOnboardingsPage';
 import { AssessorOnboardingDetailPage } from './pages/admin/AssessorOnboardingDetailPage';
 
@@ -147,6 +149,8 @@ export const App: React.FC = () => {
             <Route path="projects" element={<AdminProjectsPage />} />
             <Route path="project-verifications" element={<ProjectVerificationsPage />} />
             <Route path="project-verifications/:id" element={<ProjectVerificationDetailPage />} />
+            <Route path="assessor-statistics" element={<AssessorStatisticsPage />} />
+            <Route path="assessor-statistics/:assessorId" element={<AssessorStatisticsDetailPage />} />
 
             {/* Tài chính & Kế toán */}
             <Route path="statistics" element={<AccountantStatisticsPage />} />
