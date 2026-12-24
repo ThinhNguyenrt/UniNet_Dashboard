@@ -34,7 +34,7 @@ export function CreateStaffDialog({ onClose, onDone }: { onClose: () => void; on
   return <ManagementDialog title="Thêm nhân viên mới" onClose={() => { if (!busy) onClose(); }}><form onSubmit={event => void submit(event)} className="space-y-4">{error && <ManagementError message={error} />}
     <label className="block space-y-1 text-sm"><span>Họ và tên</span><input required maxLength={255} value={fullName} onChange={event => setFullName(event.target.value)} className={managementInput} /></label>
     <label className="block space-y-1 text-sm"><span>Email</span><input type="email" required maxLength={255} value={email} onChange={event => setEmail(event.target.value)} className={managementInput} /></label>
-    <label className="block space-y-1 text-sm"><span>Vai trò</span><select aria-label={"Vai tr\u00f2"} value={role} onChange={event => setRole(Number(event.target.value))} className={managementInput}>{[2, 3, 4, 5].map(value => <option key={value} value={value}>{roleLabels[value]}</option>)}</select></label>
+    <label className="block space-y-1 text-sm"><span>Vai trò</span><select aria-label={"Vai tr\u00f2"} value={role} onChange={event => setRole(Number(event.target.value))} className={managementInput}>{[3, 4, 5].map(value => <option key={value} value={value}>{roleLabels[value]}</option>)}</select></label>
     <label className="block space-y-1 text-sm"><span>Mật khẩu</span><input aria-label="Mật khẩu" aria-describedby="staff-password-help" type="password" autoComplete="new-password" required minLength={8} maxLength={1024} value={password} onChange={event => setPassword(event.target.value)} className={managementInput} /><span id="staff-password-help" className="text-xs text-slate-500">Ít nhất 8 ký tự, có chữ và số.</span></label>
     <label className="block space-y-1 text-sm"><span>Xác nhận mật khẩu</span><input type="password" autoComplete="new-password" required minLength={8} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} className={managementInput} /></label>
     <button disabled={busy} className={managementButton}>{busy ? 'Đang tạo…' : 'Tạo nhân viên'}</button>
@@ -44,7 +44,6 @@ export function CreateStaffDialog({ onClose, onDone }: { onClose: () => void; on
 function permissionWithinRole(role: number, permission: string) {
   if (role === 6) return true;
   if (permission.startsWith('finance.')) return role === 5;
-  if (permission === 'verification.evidence.review') return role === 2;
   if (['verification.student.review', 'verification.partner.review'].includes(permission)) return role === 3;
   if (['users.view', 'users.detail'].includes(permission)) return role === 3 || role === 4;
   return role === 4 && ['recruitment.review', 'community.review', 'users.lock', 'users.unlock'].includes(permission);

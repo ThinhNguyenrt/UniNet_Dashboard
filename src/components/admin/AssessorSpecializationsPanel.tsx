@@ -22,17 +22,23 @@ import {
 
 interface AssessorSpecializationsPanelProps {
   userId?: string | null;
+  initialSpecializations?: Specialization[];
+  canManage?: boolean;
   onUpdated?: (specializations: Specialization[]) => void;
 }
 
 export const AssessorSpecializationsPanel: React.FC<AssessorSpecializationsPanelProps> = ({
   userId,
+  initialSpecializations,
+  canManage = true,
   onUpdated,
 }) => {
-  const [assigned, setAssigned] = useState<Specialization[]>([]);
+  const [assigned, setAssigned] = useState<Specialization[]>(initialSpecializations ?? []);
   const [catalog, setCatalog] = useState<Specialization[]>([]);
 
-  const [isInitialLoading, setIsInitialLoading] = useState<boolean>(Boolean(userId));
+  const [isInitialLoading, setIsInitialLoading] = useState<boolean>(
+    Boolean(userId) && initialSpecializations === undefined
+  );
   const [initialError, setInitialError] = useState<string | null>(null);
   const [initialReloadKey, setInitialReloadKey] = useState<number>(0);
 
@@ -47,9 +53,12 @@ export const AssessorSpecializationsPanel: React.FC<AssessorSpecializationsPanel
   const containerRef = useRef<HTMLDivElement | null>(null);
   const dropdownAbortRef = useRef<AbortController | null>(null);
 
-  // Load initially assigned specializations for the assessor profile
+  // Load initially assigned specializations for the assessor profile (skip if initialSpecializations provided)
   useEffect(() => {
     if (!userId) return;
+    if (initialSpecializations !== undefined && initialReloadKey === 0) {
+      return;
+    }
     let ignore = false;
     const controller = new AbortController();
 
@@ -78,7 +87,7 @@ export const AssessorSpecializationsPanel: React.FC<AssessorSpecializationsPanel
       ignore = true;
       controller.abort();
     };
-  }, [userId, initialReloadKey]);
+  }, [userId, initialReloadKey, initialSpecializations]);
 
   const handleRetryInitial = () => {
     setIsInitialLoading(true);
@@ -274,6 +283,7 @@ export const AssessorSpecializationsPanel: React.FC<AssessorSpecializationsPanel
           </p>
         </div>
 
+        {canManage && (
         <div className="relative">
           <button
             type="button"
@@ -490,6 +500,7 @@ export const AssessorSpecializationsPanel: React.FC<AssessorSpecializationsPanel
             </div>
           )}
         </div>
+        )}
       </div>
 
       {/* Feedback Banner */}
@@ -524,7 +535,7 @@ export const AssessorSpecializationsPanel: React.FC<AssessorSpecializationsPanel
       )}
 
       {/* Inactive Warning outside dropdown too so it is immediately visible */}
-      {hasInactiveAssigned && (
+      {canManage && hasInactiveAssigned && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
           <div className="flex items-start gap-2">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
@@ -572,6 +583,7 @@ export const AssessorSpecializationsPanel: React.FC<AssessorSpecializationsPanel
                   Ngừng hoạt động
                 </span>
               )}
+              {canManage && (
               <button
                 type="button"
                 disabled={isBusy}
@@ -582,6 +594,7 @@ export const AssessorSpecializationsPanel: React.FC<AssessorSpecializationsPanel
               >
                 <X className="h-3 w-3" />
               </button>
+              )}
             </span>
           ))}
         </div>
