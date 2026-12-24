@@ -42,6 +42,32 @@ export const adminAssignmentsService = {
   },
 
   /**
+   * Lấy lịch sử thẩm định của một thẩm định viên theo profileId
+   * GET /api/assignments?assessorId={profileId}&page=1&pageSize=10&status=...
+   */
+  async getAssessorHistory(
+    profileId: string,
+    page = 1,
+    pageSize = 10,
+    status?: VerificationAssignmentStatus,
+    signal?: AbortSignal
+  ): Promise<AssignmentsResponse> {
+    if (!profileId) {
+      throw new Error('Thiếu mã hồ sơ thẩm định viên.');
+    }
+    const { data } = await apiClient.get<AssignmentsResponse>('/assignments', {
+      params: {
+        assessorId: profileId,
+        page,
+        pageSize,
+        status,
+      },
+      signal,
+    });
+    return data;
+  },
+
+  /**
    * Xem chi tiết một phân công (kèm deadline, replacement metadata, rubric...)
    */
   async getAssignmentDetail(

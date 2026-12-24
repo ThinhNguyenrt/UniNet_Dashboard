@@ -364,7 +364,7 @@ export interface AssignmentResponse {
   id: string;
   projectVerificationId: string;
   assignedToUserId: string;
-  adminId: string;
+  adminId?: string | null;
   status: VerificationAssignmentStatus;
   assignedAt: string;
   assignmentDueAt?: string | null;
@@ -379,6 +379,12 @@ export interface AssignmentResponse {
   meetingStartAt?: string | null;
   meetingEndAt?: string | null;
   completedAt?: string | null;
+  cancelledReason?: string | null;
+  projectId?: string | null;
+  projectTitle?: string | null;
+  reportId?: string | null;
+  outcome?: ProjectVerificationStatus | null;
+  totalScore?: number | null;
 }
 
 export interface AssignmentDetailResponse {
@@ -388,6 +394,7 @@ export interface AssignmentDetailResponse {
   report?: VerificationReportResponse | null;
   assessmentRubric?: AssessmentRubric | null;
   assignedToUser?: AssignmentAssigneeResponse | null;
+  projectSnapshotCapturedAt?: string | null;
 }
 
 export interface AssignmentsResponse {

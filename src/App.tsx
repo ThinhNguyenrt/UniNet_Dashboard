@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation, Link } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams, Link } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { DashboardLayout } from './components/layout/DashboardLayout';
@@ -19,9 +19,8 @@ import { SpecializationsPage } from './pages/admin/SpecializationsPage';
 import { AdminProjectsPage } from './pages/admin/ProjectsPage';
 import { ProjectVerificationsPage } from './pages/admin/ProjectVerificationsPage';
 import { ProjectVerificationDetailPage } from './pages/admin/ProjectVerificationDetailPage';
-import { AssessorStatisticsPage } from './pages/admin/AssessorStatisticsPage';
-import { AssessorStatisticsDetailPage } from './pages/admin/AssessorStatisticsDetailPage';
-import { AssessorOnboardingsPage } from './pages/admin/AssessorOnboardingsPage';
+import { AssessorsPage } from './pages/admin/AssessorsPage';
+import { AssessorDetailPage } from './pages/admin/AssessorDetailPage';
 import { AssessorOnboardingDetailPage } from './pages/admin/AssessorOnboardingDetailPage';
 
 // Moderator Pages
@@ -110,6 +109,17 @@ const RemovedProjectModerationNotice: React.FC = () => {
   );
 };
 
+// Redirect helpers for legacy assessor routes preserving IDs
+const RedirectOnboardingDetail: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  return <Navigate to={id ? `/admin/assessors/onboardings/${encodeURIComponent(id)}` : '/admin/assessors?tab=onboardings'} replace />;
+};
+
+const RedirectAssessorStatsDetail: React.FC = () => {
+  const { assessorId } = useParams<{ assessorId: string }>();
+  return <Navigate to={assessorId ? `/admin/assessors/${encodeURIComponent(assessorId)}?tab=history` : '/admin/assessors'} replace />;
+};
+
 export const App: React.FC = () => {
   return (
     <BrowserRouter>
@@ -149,8 +159,17 @@ export const App: React.FC = () => {
             <Route path="projects" element={<AdminProjectsPage />} />
             <Route path="project-verifications" element={<ProjectVerificationsPage />} />
             <Route path="project-verifications/:id" element={<ProjectVerificationDetailPage />} />
-            <Route path="assessor-statistics" element={<AssessorStatisticsPage />} />
-            <Route path="assessor-statistics/:assessorId" element={<AssessorStatisticsDetailPage />} />
+
+            {/* Quản lý thẩm định viên tập trung */}
+            <Route path="assessors" element={<AssessorsPage />} />
+            <Route path="assessors/onboardings/:onboardingId" element={<AssessorOnboardingDetailPage />} />
+            <Route path="assessors/:profileId" element={<AssessorDetailPage />} />
+
+            {/* Redirect các route cũ */}
+            <Route path="assessor-statistics" element={<Navigate to="/admin/assessors" replace />} />
+            <Route path="assessor-statistics/:assessorId" element={<RedirectAssessorStatsDetail />} />
+            <Route path="assessor-onboardings" element={<Navigate to="/admin/assessors?tab=onboardings" replace />} />
+            <Route path="assessor-onboardings/:id" element={<RedirectOnboardingDetail />} />
 
             {/* Tài chính & Kế toán */}
             <Route path="statistics" element={<AccountantStatisticsPage />} />
@@ -168,8 +187,6 @@ export const App: React.FC = () => {
             <Route path="skills" element={<SkillsPage />} />
             <Route path="specializations" element={<SpecializationsPage />} />
             <Route path="service-packages" element={<ServicePackagesPage />} />
-            <Route path="assessor-onboardings" element={<AssessorOnboardingsPage />} />
-            <Route path="assessor-onboardings/:id" element={<AssessorOnboardingDetailPage />} />
           </Route>
 
           {/* Phân vùng Moderator */}

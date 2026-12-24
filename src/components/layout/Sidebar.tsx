@@ -48,6 +48,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, collapsed = f
   // Lọc theo quyền và gắn huy hiệu (badge) thời gian thực
   const navItems: NavigationItem[] = rawItems
     .filter(item => {
+      if (item.id === 'admin-assessors') {
+        return currentUser.role === 'admin';
+      }
       const scope = scopes[item.id];
       if (scope) {
         return canNavigate(scope);
@@ -159,10 +162,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, collapsed = f
                     to={item.path || '#'}
                     title={item.label}
                     aria-label={item.label}
-                    aria-current={location.pathname === item.path ? 'page' : undefined}
+                    aria-current={
+                      item.path && (location.pathname === item.path || location.pathname.startsWith(item.path + '/'))
+                        ? 'page'
+                        : undefined
+                    }
                     className={({ isActive }) =>
                       'relative hidden min-h-11 items-center justify-center rounded-xl lg:flex transition-colors focus-visible:ring-2 focus-visible:ring-blue-500 ' +
-                      (isActive
+                      (isActive || (item.path && item.path !== '/' && location.pathname.startsWith(item.path + '/'))
                         ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25'
                         : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900')
                     }

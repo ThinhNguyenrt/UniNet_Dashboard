@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,
   RotateCcw,
@@ -63,7 +63,11 @@ type DetailTab = 'overview' | 'assignments' | 'report' | 'payments';
 export const ProjectVerificationDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const backTarget =
+    (location.state as { returnTo?: string } | null)?.returnTo ||
+    '/admin/project-verifications';
 
   // Validate initial tab from URL params (smoothly map legacy 'evidence' or invalid tabs to 'overview')
   const rawTab = searchParams.get('tab');
@@ -270,7 +274,7 @@ export const ProjectVerificationDetailPage: React.FC = () => {
     return (
       <div className="max-w-4xl mx-auto p-6 space-y-4 animate-fade-in">
         <button
-          onClick={() => navigate('/admin/project-verifications')}
+          onClick={() => navigate(backTarget)}
           className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -462,7 +466,7 @@ export const ProjectVerificationDetailPage: React.FC = () => {
       {/* Top Navigation & Breadcrumb */}
       <div className="flex items-center justify-between gap-4">
         <button
-          onClick={() => navigate('/admin/project-verifications')}
+          onClick={() => navigate(backTarget)}
           className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors bg-white px-3 py-1.5 rounded-lg border border-slate-200 shadow-sm"
         >
           <ArrowLeft className="w-4 h-4" />

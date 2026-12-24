@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
   Check,
   CheckCircle2,
+  ExternalLink,
   FileSignature,
   FileText,
   Info,
@@ -38,6 +40,8 @@ import { AssessorSpecializationsPanel } from './AssessorSpecializationsPanel';
 interface AssessorOnboardingDetailViewProps {
   detail: AssessorOnboardingReviewResponse;
   isAdmin: boolean;
+  profileId?: string | null;
+  hideSpecializations?: boolean;
   createdAt?: string | null;
   submittedAt?: string | null;
   variant?: 'page' | 'modal';
@@ -50,6 +54,8 @@ interface AssessorOnboardingDetailViewProps {
 export const AssessorOnboardingDetailView: React.FC<AssessorOnboardingDetailViewProps> = ({
   detail,
   isAdmin,
+  profileId: providedProfileId,
+  hideSpecializations = false,
   createdAt,
   submittedAt,
   variant = 'page',
@@ -96,7 +102,9 @@ export const AssessorOnboardingDetailView: React.FC<AssessorOnboardingDetailView
     profileId: string | null;
   } | null>(null);
 
-  const canManageAssessorSpecs =
+  const canLookupProfile =
+    !providedProfileId &&
+    !hideSpecializations &&
     isAdmin &&
     Boolean(detail.accountId) &&
     (detail.status === AssessorOnboardingStatus.Activated ||
@@ -105,7 +113,7 @@ export const AssessorOnboardingDetailView: React.FC<AssessorOnboardingDetailView
     access.has(adminPermissions.usersDetail);
 
   useEffect(() => {
-    if (!canManageAssessorSpecs || !detail.accountId) return;
+    if (!canLookupProfile || !detail.accountId) return;
 
     const targetAccountId = detail.accountId;
     const controller = new AbortController();
@@ -120,16 +128,17 @@ export const AssessorOnboardingDetailView: React.FC<AssessorOnboardingDetailView
         }
       })
       .catch(() => {
-        // Non-blocking: profileId lookup may fail if account isn't ready
+        // Non-blocking: 403/null hides profile link without blocking onboarding view
       });
 
     return () => controller.abort();
-  }, [canManageAssessorSpecs, detail.accountId]);
+  }, [canLookupProfile, detail.accountId]);
 
   const assessorProfileId =
-    canManageAssessorSpecs && profileLookup?.accountId === detail.accountId
+    providedProfileId ??
+    (canLookupProfile && profileLookup?.accountId === detail.accountId
       ? profileLookup.profileId
-      : null;
+      : null);
 
   useEffect(() => {
     if (contractCooldown <= 0) return;
@@ -241,8 +250,8 @@ export const AssessorOnboardingDetailView: React.FC<AssessorOnboardingDetailView
       setIsApproveConfirmOpen(false);
       onToast(
         result.status === AssessorOnboardingStatus.Activated
-          ? 'Hồ sơ đã được phê duyệt và kích hoạt trước đó.'
-          : 'Phê duyệt hồ sơ thành công! Hệ thống đã đưa email thiết lập mật khẩu vào hàng đợi.'
+          ? 'Hồ sơ đã được kích hoạt.'
+          : 'Đã phê duyệt hồ sơ. Yêu cầu gửi link thiết lập mật khẩu đã được tiếp nhận.'
       );
       onRefreshList?.();
       await onRefreshDetail();
@@ -336,7 +345,7 @@ export const AssessorOnboardingDetailView: React.FC<AssessorOnboardingDetailView
       setIsRejectModalOpen(false);
       setRejectReason('');
       setRejectError(null);
-      onToast('Đã từ chối hồ sơ onboarding và xếp email thông báo vào hàng đợi.');
+      onToast('Đã từ chối hồ sơ thẩm định viên.');
       onRefreshList?.();
       await onRefreshDetail();
     } catch (err) {
@@ -404,7 +413,7 @@ export const AssessorOnboardingDetailView: React.FC<AssessorOnboardingDetailView
     try {
       await assessorOnboardingService.revoke(detail.id);
       setIsRevokeConfirmOpen(false);
-      onToast('Đã thu hồi lời mời onboarding thành công.');
+      onToast('Đã thu hồi lời mời tham gia.');
       onRefreshList?.();
       await onRefreshDetail();
     } catch (err) {
@@ -428,7 +437,7 @@ export const AssessorOnboardingDetailView: React.FC<AssessorOnboardingDetailView
 
     try {
       await assessorOnboardingService.resendContract(detail.id);
-      onToast('Đã gửi lại liên kết ký hợp đồng cho chuyên gia thẩm định.');
+      onToast('Đã tiếp nhận yêu cầu gửi lại liên kết ký hợp đồng.');
       setContractCooldown(60);
     } catch (err) {
       const parsed = parseOnboardingActionError(err, 'Không thể gửi lại liên kết hợp đồng.');
@@ -445,7 +454,7 @@ export const AssessorOnboardingDetailView: React.FC<AssessorOnboardingDetailView
 
     try {
       await assessorOnboardingService.resendPassword(detail.id);
-      onToast('Đã gửi lại liên kết thiết lập mật khẩu cho chuyên gia.');
+      onToast('Đã tiếp nhận yêu cầu gửi lại liên kết thiết lập mật khẩu.');
       setPasswordCooldown(60);
     } catch (err) {
       const parsed = parseOnboardingActionError(err, 'Không thể gửi lại liên kết mật khẩu.');
@@ -660,8 +669,17 @@ export const AssessorOnboardingDetailView: React.FC<AssessorOnboardingDetailView
             )}
             <div className="flex justify-between gap-4 py-1 border-b border-slate-50">
               <span className="text-slate-500 shrink-0">Tài khoản thẩm định viên:</span>
-              <span className="font-medium text-slate-700 text-right">
-                {detail.accountId ? 'Đã tạo tài khoản' : 'Chưa tạo tài khoản'}
+              <span className="font-medium text-slate-700 text-right flex items-center gap-2">
+                <span>{detail.accountId ? 'Đã tạo tài khoản' : 'Chưa tạo tài khoản'}</span>
+                {!hideSpecializations && assessorProfileId && (
+                  <Link
+                    to={`/admin/assessors/${encodeURIComponent(assessorProfileId)}`}
+                    className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-700 font-semibold"
+                  >
+                    <span>Xem hồ sơ cá nhân</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
+                )}
               </span>
             </div>
             <div className="flex justify-between gap-4 py-1">
@@ -762,9 +780,9 @@ export const AssessorOnboardingDetailView: React.FC<AssessorOnboardingDetailView
             </div>
 
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-              <span className="text-slate-500 block">Người xét duyệt:</span>
-              <span className="font-semibold text-slate-800 block">
-                {detail.reviewedByAccountId ? 'Quản trị viên hệ thống' : 'Chưa xét duyệt'}
+              <span className="text-slate-500 block">Người xét duyệt (Admin ID):</span>
+              <span className="font-mono text-[11px] font-semibold text-slate-800 block break-all">
+                {detail.reviewedByAccountId || 'Chưa xét duyệt'}
               </span>
             </div>
 
@@ -782,8 +800,9 @@ export const AssessorOnboardingDetailView: React.FC<AssessorOnboardingDetailView
         </div>
       </div>
 
-      {/* Assessor Specializations Assignment (when account profileId is resolved) */}
-      {isAdmin &&
+      {/* Assessor Specializations Assignment (only when not rendered inside AssessorDetailPage profile tab) */}
+      {!hideSpecializations &&
+        isAdmin &&
         assessorProfileId &&
         access.has(adminPermissions.staffManage) && (
           <AssessorSpecializationsPanel key={assessorProfileId} userId={assessorProfileId} />

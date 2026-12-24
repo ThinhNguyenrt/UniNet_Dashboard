@@ -1,10 +1,25 @@
 /**
  * Utility to format and normalize the assessor onboarding profile link.
- * Ensures the link strictly conforms to: https://uninet-backend-api.bravemoss-bc939933.southeastasia.azurecontainerapps.io/assessor-onboarding/profile.html#token=...
- * and eliminates duplicate/redundant path segments such as assess-onboarding or assessor-boarding.
+ * Resolves the backend public origin from VITE_PUBLIC_API_ORIGIN or VITE_API_BASE_URL (stripping trailing /api),
+ * keeping the #token fragment intact. Does not hardcode production for all environments.
  */
-export const ASSESSOR_ONBOARDING_BASE_URL =
-  'https://uninet-backend-api.bravemoss-bc939933.southeastasia.azurecontainerapps.io';
+const resolveBackendOrigin = (): string => {
+  const explicitOrigin = (import.meta.env.VITE_BACKEND_PUBLIC_ORIGIN as string | undefined)?.trim();
+  if (explicitOrigin) {
+    return explicitOrigin.replace(/\/+$/, '').replace(/\/api$/i, '');
+  }
+  const rawApiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
+  if (rawApiBase && /^https?:\/\//i.test(rawApiBase)) {
+    try {
+      return new URL(rawApiBase).origin;
+    } catch {
+      return rawApiBase.replace(/\/+$/, '').replace(/\/api$/i, '');
+    }
+  }
+  return 'https://uninet-backend-api.bravemoss-bc939933.southeastasia.azurecontainerapps.io';
+};
+
+export const ASSESSOR_ONBOARDING_BASE_URL = resolveBackendOrigin();
 
 export const formatAssessorOnboardingLink = (rawLink: string | null | undefined): string => {
   if (!rawLink || !rawLink.trim()) {
