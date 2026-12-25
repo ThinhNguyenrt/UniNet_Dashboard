@@ -19,6 +19,7 @@ import {
   type HubProject,
   type HubProjectMedia,
   type HubProjectLink,
+  type HubProjectResults,
 } from '../../types/community-report';
 
 interface ReportedProjectDetailViewProps {
@@ -73,10 +74,11 @@ const renderVerificationStatusBadge = (status?: string | null) => {
   if (!status) return <span className="text-slate-400 text-xs">Chưa có hồ sơ</span>;
   const normalized = status.toLowerCase();
   const labelMap: Record<string, string> = {
-    verified: 'Đã xác minh (Verified)',
-    failed: 'Không đạt (Failed)',
-    pending: 'Đang chờ thẩm định (Pending)',
-    cancelled: 'Đã hủy (Cancelled)',
+    verified: 'Đạt chuẩn',
+    failed: 'Không đạt',
+    pending: 'Đang chờ thẩm định',
+    cancelled: 'Đã hủy',
+    notverified: 'Chưa thẩm định',
   };
   const styleMap: Record<string, string> = {
     verified: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -140,9 +142,30 @@ const renderTextOrList = (value?: string | string[] | null) => {
       </ul>
     );
   }
+  if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   if (!trimmed) return null;
   return <p className="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed">{trimmed}</p>;
+};
+
+const renderResults = (results?: HubProjectResults | string | string[] | null) => {
+  if (!results || typeof results === 'string' || Array.isArray(results)) {
+    return renderTextOrList(results);
+  }
+  const fields: [string, string | string[] | null | undefined][] = [
+    ['Vấn đề', results.problem],
+    ['Giải pháp', results.solution],
+    ['Mục tiêu', results.objectives],
+    ['Thành tựu', results.achievements],
+    ['Sản phẩm dự kiến', results.expectedProduct],
+    ['Giá trị dự kiến', results.expectedValue],
+    ['Tiềm năng phát triển', results.expectedGrowth],
+  ];
+  const sections = fields.flatMap(([label, value]) => {
+    const content = renderTextOrList(value);
+    return content ? [<div key={label} className="space-y-1"><p className="text-xs font-semibold text-slate-600">{label}</p>{content}</div>] : [];
+  });
+  return sections.length ? <div className="space-y-3 bg-slate-50 p-3 rounded-xl border border-slate-100">{sections}</div> : null;
 };
 
 const normalizeMediaUrl = (item: string | HubProjectMedia): { url: string; label: string } | null => {
@@ -159,9 +182,9 @@ const normalizeLink = (item: string | HubProjectLink): { url: string; label: str
   return null;
 };
 
-const formatVisibility = (visibility?: number | string | null): string => {
-  if (visibility === null || visibility === undefined || visibility === '') return '—';
-  return String(visibility);
+const formatEnum = (value: number | string | null | undefined, labels: Record<string, string>): string => {
+  if (value === null || value === undefined || value === '') return '—';
+  return labels[String(value)] ?? String(value);
 };
 
 export const ReportedProjectDetailView: React.FC<ReportedProjectDetailViewProps> = ({
@@ -187,6 +210,8 @@ export const ReportedProjectDetailView: React.FC<ReportedProjectDetailViewProps>
   const linksList = (details?.links ?? []).map(normalizeLink).filter((x): x is { url: string; label: string } => x !== null);
   const documents = details?.documents ?? [];
   const technologies = project?.technologies ?? [];
+  const resultsContent = renderResults(details?.results);
+  const featuresContent = renderTextOrList(details?.features);
 
   return (
     <div className="space-y-5">
@@ -211,6 +236,7 @@ export const ReportedProjectDetailView: React.FC<ReportedProjectDetailViewProps>
                 Dự án bị báo cáo
               </span>
               <h2 className="text-lg font-bold text-slate-900 break-words">{title}</h2>
+              {project?.version != null && <p className="text-xs text-slate-500 mt-1">Phiên bản {project.version}</p>}
               <p className="text-xs text-slate-500 mt-1">
                 Tác giả / Người tạo: <strong className="text-slate-700">{creatorName}</strong>
               </p>
@@ -237,7 +263,7 @@ export const ReportedProjectDetailView: React.FC<ReportedProjectDetailViewProps>
             <span className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
               <Globe className="w-3 h-3" /> Hiển thị
             </span>
-            <p className="font-semibold text-slate-800 mt-1">{formatVisibility(project?.visibility)}</p>
+            <p className="font-semibold text-slate-800 mt-1">{formatEnum(project?.visibility, { 0: 'Riêng tư', 1: 'Công khai' })}</p>
           </div>
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
             <span className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
@@ -355,17 +381,17 @@ export const ReportedProjectDetailView: React.FC<ReportedProjectDetailViewProps>
             </div>
           )}
 
-          {details.features && (
+          {featuresContent && (
             <div className="space-y-1">
               <span className="text-xs font-bold text-slate-700">Tính năng</span>
-              {renderTextOrList(details.features)}
+              {featuresContent}
             </div>
           )}
 
-          {details.results && (
+          {resultsContent && (
             <div className="space-y-1">
               <span className="text-xs font-bold text-slate-700">Kết quả đạt được</span>
-              {renderTextOrList(details.results)}
+              {resultsContent}
             </div>
           )}
 
@@ -383,6 +409,8 @@ export const ReportedProjectDetailView: React.FC<ReportedProjectDetailViewProps>
                       <p className="font-semibold text-slate-800 truncate">
                         {doc.name?.trim() || doc.title?.trim() || `Tài liệu ${idx + 1}`}
                       </p>
+                      {doc.uploadedAt && <p className="text-[11px] text-slate-500">Ngày tải lên: {formatDate(doc.uploadedAt)}</p>}
+                      {doc.uploadedBy?.fullName && <p className="text-[11px] text-slate-500">Người tải lên: {doc.uploadedBy.fullName}</p>}
                       <p className="text-[11px] text-slate-500">
                         {doc.type || 'Tài liệu'}
                         {doc.metadata
@@ -469,7 +497,7 @@ export const ReportedProjectDetailView: React.FC<ReportedProjectDetailViewProps>
             <div className="flex items-center gap-2 text-[11px] text-slate-600">
               {recruitment.status !== null && recruitment.status !== undefined && (
                 <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-semibold">
-                  Trạng thái: {String(recruitment.status)}
+                  Trạng thái: {formatEnum(recruitment.status, { 0: 'Bản nháp', 1: 'Đang tuyển', 2: 'Đã đóng tuyển' })}
                 </span>
               )}
               {recruitment.deadline && (
@@ -520,15 +548,11 @@ export const ReportedProjectDetailView: React.FC<ReportedProjectDetailViewProps>
                       <strong>Mô tả:</strong> {pos.jobDescription}
                     </p>
                   )}
-                  {pos.requirements && (
-                    <p className="text-slate-700 whitespace-pre-wrap">
-                      <strong>Yêu cầu:</strong> {pos.requirements}
-                    </p>
+                  {renderTextOrList(pos.requirements) && (
+                    <div className="space-y-1"><strong>Yêu cầu:</strong> {renderTextOrList(pos.requirements)}</div>
                   )}
-                  {pos.benefits && (
-                    <p className="text-slate-700 whitespace-pre-wrap">
-                      <strong>Quyền lợi:</strong> {pos.benefits}
-                    </p>
+                  {renderTextOrList(pos.benefits) && (
+                    <div className="space-y-1"><strong>Quyền lợi:</strong> {renderTextOrList(pos.benefits)}</div>
                   )}
                 </div>
               ))}
@@ -562,7 +586,7 @@ export const ReportedProjectDetailView: React.FC<ReportedProjectDetailViewProps>
                     </td>
                     <td className="p-2.5 text-slate-600">{m.role ?? '—'}</td>
                     <td className="p-2.5 text-slate-500">{formatDateOnly(m.joinedAt)}</td>
-                    <td className="p-2.5 text-slate-600">{m.status ?? '—'}</td>
+                    <td className="p-2.5 text-slate-600">{formatEnum(m.status, { 0: 'Đang tham gia', 1: 'Đã bị loại', 2: 'Đã rời nhóm' })}</td>
                   </tr>
                 ))}
               </tbody>

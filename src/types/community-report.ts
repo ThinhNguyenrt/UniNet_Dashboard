@@ -89,6 +89,9 @@ export interface HubProjectDocument {
   title?: string | null;
   type?: string | null;
   metadata?: string | Record<string, unknown> | null;
+  sizeBytes?: number | null;
+  uploadedAt?: string | null;
+  uploadedBy?: HubProjectCreator | null;
 }
 
 export interface HubProjectMedia {
@@ -105,16 +108,27 @@ export interface HubProjectLink {
   type?: string | null;
 }
 
+export interface HubProjectResults {
+  problem?: string | null;
+  solution?: string | null;
+  objectives?: string[] | null;
+  achievements?: string[] | null;
+  expectedProduct?: string | null;
+  expectedValue?: string | null;
+  expectedGrowth?: string | null;
+}
+
 export interface HubProjectDetails {
   description?: string | null;
   features?: string | string[] | null;
-  results?: string | string[] | null;
+  results?: HubProjectResults | string | string[] | null;
   documents?: HubProjectDocument[] | null;
   media?: (string | HubProjectMedia)[] | null;
   links?: (string | HubProjectLink)[] | null;
   startDate?: string | null;
   actualEndDate?: string | null;
   completedAt?: string | null;
+  startDateIsCreationDate?: boolean;
 }
 
 export interface HubProjectPosition {
@@ -125,8 +139,8 @@ export interface HubProjectPosition {
   technologies?: string[] | null;
   skills?: string[] | null;
   jobDescription?: string | null;
-  requirements?: string | null;
-  benefits?: string | null;
+  requirements?: string | string[] | null;
+  benefits?: string | string[] | null;
 }
 
 export interface HubProjectRecruitment {
@@ -141,6 +155,7 @@ export interface HubProjectMember {
   userId?: string | null;
   fullName?: string | null;
   name?: string | null;
+  avatarUrl?: string | null;
   role?: string | number | null;
   positionId?: string | null;
   positionName?: string | null;
@@ -155,6 +170,7 @@ export interface HubProjectVerification {
   verifiedAt?: string | null;
   assessor?: string | { id?: string | null; fullName?: string | null; name?: string | null } | null;
   assessorName?: string | null;
+  projectVersion?: number | null;
 }
 
 export interface HubProjectCreator {
@@ -183,6 +199,8 @@ export interface HubProject {
   recruitment?: HubProjectRecruitment | null;
   members?: HubProjectMember[] | null;
   verification?: HubProjectVerification | null;
+  version?: number | null;
+  currentVersionVerificationStatus?: string | null;
 }
 
 export interface ContentReportResponse {
