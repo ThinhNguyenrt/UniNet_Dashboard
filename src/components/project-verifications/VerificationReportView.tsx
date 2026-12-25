@@ -19,6 +19,39 @@ import {
 } from '../../types/admin-project-verifications';
 import { formatCriterionWeight } from '../../utils/admin-verification-helpers';
 
+const normalizeRubricKey = (value?: string | null) =>
+  (value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+const CRITERION_LABELS_VI: Record<string, string> = {
+  requirements: 'Vấn đề và yêu cầu',
+  architecture: 'Kiến trúc và thiết kế',
+  functionality: 'Chức năng và độ hoàn thiện',
+  testing: 'Kiểm thử và độ tin cậy',
+  security: 'Độ bảo mật',
+  documentation: 'Tài liệu và triển khai',
+  applicability: 'Tính ứng dụng',
+};
+
+const CONDITION_LABELS_VI: Record<string, string> = {
+  reviewableevidence:
+    'Có demo, sản phẩm hoặc tài liệu đủ để kiểm tra và có quyền chia sẻ cho mục đích đánh giá',
+  corefunctions: 'Kiểm tra được các chức năng chính trong phạm vi công bố',
+  nocopyrightviolations: 'Có dấu hiệu vi phạm bản quyền',
+  nocopyrightvuilations: 'Có dấu hiệu vi phạm bản quyền',
+};
+
+export const getCriterionLabelVi = (code: string, fallbackName?: string | null) =>
+  CRITERION_LABELS_VI[normalizeRubricKey(code)] ||
+  CRITERION_LABELS_VI[normalizeRubricKey(fallbackName)] ||
+  fallbackName ||
+  code;
+
+export const getConditionLabelVi = (code: string, fallbackDescription?: string | null) =>
+  CONDITION_LABELS_VI[normalizeRubricKey(code)] ||
+  CONDITION_LABELS_VI[normalizeRubricKey(fallbackDescription)] ||
+  fallbackDescription ||
+  code;
+
 interface VerificationReportViewProps {
   reports: VerificationReportResponse[];
   rubricSnapshot?: AssessmentRubric | null;
@@ -34,10 +67,10 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
     return Number.isNaN(date.getTime())
       ? '—'
       : new Intl.DateTimeFormat('vi-VN', {
-          dateStyle: 'short',
-          timeStyle: 'short',
-          timeZone: 'Asia/Ho_Chi_Minh',
-        }).format(date);
+        dateStyle: 'short',
+        timeStyle: 'short',
+        timeZone: 'Asia/Ho_Chi_Minh',
+      }).format(date);
   };
 
   if (!reports || reports.length === 0) {
@@ -138,7 +171,7 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
           {/* Summary */}
           <div className="space-y-1.5">
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              1. Tóm tắt kết quả (Summary)
+              1. Tóm tắt kết quả
             </h4>
             <div className="p-3.5 bg-slate-50 rounded-lg text-sm text-slate-800 whitespace-pre-wrap leading-relaxed border border-slate-100">
               {report.summary}
@@ -149,7 +182,7 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
           {report.findings && (
             <div className="space-y-1.5">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                2. Phát hiện & Minh chứng đối chiếu (Findings)
+                2. Phát hiện & Minh chứng đối chiếu
               </h4>
               <div className="p-3.5 bg-slate-50 rounded-lg text-sm text-slate-800 whitespace-pre-wrap leading-relaxed border border-slate-100">
                 {report.findings}
@@ -161,7 +194,7 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
           {report.recommendations && (
             <div className="space-y-1.5">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                3. Khuyến nghị & Định hướng (Recommendations)
+                3. Khuyến nghị & Định hướng
               </h4>
               <div className="p-3.5 bg-slate-50 rounded-lg text-sm text-slate-800 whitespace-pre-wrap leading-relaxed border border-slate-100">
                 {report.recommendations}
@@ -176,7 +209,7 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
             <h4 className="text-sm font-bold text-slate-800">
-              Chi tiết điểm đánh giá theo tiêu chí (Rubric Criteria)
+              Chi tiết điểm đánh giá theo tiêu chí
             </h4>
             <p className="text-xs text-slate-500 mt-0.5">
               Điểm số thang 100. Điểm null đại diện cho trường hợp thiếu minh chứng kiểm tra.
@@ -202,7 +235,7 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
                     <tr key={item.code} className="hover:bg-slate-50/50 transition-colors">
                       <td className="py-3 px-4">
                         <span className="font-semibold text-slate-800 block">
-                          {criterion?.name || item.code}
+                          {getCriterionLabelVi(item.code, criterion?.name)}
                         </span>
                         <span className="font-mono text-[11px] text-slate-400">
                           {item.code}
@@ -218,9 +251,8 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
                           </span>
                         ) : (
                           <span
-                            className={`font-bold text-sm ${
-                              (item.score ?? 0) >= 65 ? 'text-emerald-600' : 'text-rose-600'
-                            }`}
+                            className={`font-bold text-sm ${(item.score ?? 0) >= 65 ? 'text-emerald-600' : 'text-rose-600'
+                              }`}
                           >
                             {item.score}
                           </span>
@@ -246,7 +278,7 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
             <h4 className="text-sm font-bold text-slate-800">
-              Điều kiện tiên quyết bắt buộc (Mandatory Conditions)
+              Điều kiện tiên quyết bắt buộc
             </h4>
             <p className="text-xs text-slate-500 mt-0.5">
               Hồ sơ chỉ được công nhận Đạt chuẩn khi thỏa mãn đồng thời tất cả các điều kiện này.
@@ -258,7 +290,7 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
               const def = conditionsMap.get(cond.code);
               const isPassed = cond.passed === true;
               const isFailed = cond.passed === false;
-              
+
 
               return (
                 <div key={cond.code} className="p-4 flex items-start gap-3.5 hover:bg-slate-50/50">
@@ -281,7 +313,7 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
                   <div className="flex-1 space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-semibold text-slate-800">
-                        {def?.description || cond.code}
+                        {getConditionLabelVi(cond.code, def?.description)}
                       </span>
                       <span className="font-mono text-[11px] text-slate-400">
                         ({cond.code})

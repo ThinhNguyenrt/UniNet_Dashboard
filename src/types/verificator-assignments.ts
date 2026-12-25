@@ -163,6 +163,8 @@ export interface VerificationProjectResponse {
   details?: ProjectDetailsData | null;
 }
 
+import type { VerificationAssessment } from './admin-project-verifications';
+
 // Báo cáo thẩm định thu gọn đi kèm AssignmentDetail
 export interface VerificationReportResponse {
   id: string;
@@ -172,6 +174,7 @@ export interface VerificationReportResponse {
   recommendations?: string | null;
   submittedAt: string;
   outcome?: ProjectVerificationStatus | null;
+  assessment?: VerificationAssessment | null;
 }
 
 // Snapshots bằng chứng và kiểm tra tự động

@@ -9,11 +9,17 @@ import {
   RefreshCw,
   Copy,
   Check,
+  X,
   Video,
   ShieldCheck,
   HelpCircle,
   Clock,
 } from 'lucide-react';
+import {
+  getCriterionLabelVi,
+  getConditionLabelVi,
+} from '../project-verifications/VerificationReportView';
+import { formatCriterionWeight } from '../../utils/admin-verification-helpers';
 import {
   verificatorReportService,
   parseReportErrorMessage,
@@ -132,8 +138,8 @@ export const VerificationReportPanel: React.FC<VerificationReportPanelProps> = (
       report.outcome === ProjectVerificationStatus.Verified
         ? 'ĐẠT CHUẨN (VERIFIED)'
         : report.outcome === ProjectVerificationStatus.Failed
-        ? 'KHÔNG ĐẠT (FAILED)'
-        : 'ĐÃ GHI NHẬN';
+          ? 'KHÔNG ĐẠT (FAILED)'
+          : 'ĐÃ GHI NHẬN';
 
     const text = `BÁO CÁO KẾT LUẬN THẨM ĐỊNH DỰ ÁN
 Dự án: ${projectTitle}
@@ -240,7 +246,7 @@ ${report.recommendations || '—'}
             <div className="space-y-2">
               <h3 className="font-bold text-slate-900 flex items-center gap-1.5">
                 <span className="size-5 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold">1</span>
-                Tóm tắt buổi xác minh (Summary)
+                Tóm tắt buổi xác minh
               </h3>
               <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80 text-slate-700 whitespace-pre-wrap leading-relaxed">
                 {report.summary}
@@ -250,7 +256,7 @@ ${report.recommendations || '—'}
             <div className="space-y-2">
               <h3 className="font-bold text-slate-900 flex items-center gap-1.5">
                 <span className="size-5 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold">2</span>
-                Bằng chứng và kết quả đối chiếu (Findings)
+                Bằng chứng và kết quả đối chiếu
               </h3>
               <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80 text-slate-700 whitespace-pre-wrap leading-relaxed">
                 {report.findings || '—'}
@@ -260,13 +266,136 @@ ${report.recommendations || '—'}
             <div className="space-y-2">
               <h3 className="font-bold text-slate-900 flex items-center gap-1.5">
                 <span className="size-5 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold">3</span>
-                Các khuyến nghị cho dự án (Recommendations)
+                Các khuyến nghị cho dự án
               </h3>
               <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80 text-slate-700 whitespace-pre-wrap leading-relaxed">
                 {report.recommendations || '—'}
               </div>
             </div>
           </div>
+
+          {/* Chi tiết điểm tiêu chí & điều kiện bắt buộc nếu có assessment */}
+          {'assessment' in report && report.assessment && (() => {
+            const assessment = report.assessment;
+            const rubricCriteria = assessment.rubric?.criteria || [];
+            const rubricConditions = assessment.rubric?.conditions || [];
+            const allCriteriaWeights = rubricCriteria.map((c) => c.weight);
+            const criteriaMap = new Map<string, (typeof rubricCriteria)[number]>(
+              rubricCriteria.map((c) => [c.code, c])
+            );
+            const conditionsMap = new Map<string, (typeof rubricConditions)[number]>(
+              rubricConditions.map((c) => [c.code, c])
+            );
+
+            return (
+              <div className="space-y-4">
+                {assessment.scores && assessment.scores.length > 0 && (
+                  <div className="rounded-xl border border-slate-200 overflow-hidden">
+                    <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70">
+                      <h3 className="text-xs sm:text-sm font-bold text-slate-800">
+                        Chi tiết điểm đánh giá theo tiêu chí
+                      </h3>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead>
+                          <tr className="bg-slate-50/80 text-slate-600 border-b border-slate-200 font-semibold">
+                            <th className="py-2.5 px-4">Tiêu chí</th>
+                            <th className="py-2.5 px-3 text-center">Trọng số</th>
+                            <th className="py-2.5 px-3 text-center">Điểm số</th>
+                            <th className="py-2.5 px-4">Lý do chấm</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {assessment.scores.map((item) => {
+                            const criterion = criteriaMap.get(item.code);
+                            const isNullScore = item.score === null || item.score === undefined;
+                            return (
+                              <tr key={item.code}>
+                                <td className="py-2.5 px-4">
+                                  <span className="font-semibold text-slate-800 block">
+                                    {getCriterionLabelVi(item.code, criterion?.name)}
+                                  </span>
+                                  <span className="font-mono text-[11px] text-slate-400">
+                                    {item.code}
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-3 text-center text-slate-600 font-medium">
+                                  {formatCriterionWeight(criterion?.weight, allCriteriaWeights)}
+                                </td>
+                                <td className="py-2.5 px-3 text-center">
+                                  {isNullScore ? (
+                                    <span className="inline-block px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold text-[11px]">
+                                      Thiếu minh chứng
+                                    </span>
+                                  ) : (
+                                    <span
+                                      className={`font-bold text-sm ${(item.score ?? 0) >= 65 ? 'text-emerald-600' : 'text-rose-600'
+                                        }`}
+                                    >
+                                      {item.score}
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-2.5 px-4 text-slate-700 max-w-xs break-words">
+                                  {item.reason}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {assessment.conditions && assessment.conditions.length > 0 && (
+                  <div className="rounded-xl border border-slate-200 overflow-hidden">
+                    <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70">
+                      <h3 className="text-xs sm:text-sm font-bold text-slate-800">
+                        Điều kiện tiên quyết bắt buộc
+                      </h3>
+                    </div>
+                    <div className="divide-y divide-slate-100">
+                      {assessment.conditions.map((cond) => {
+                        const def = conditionsMap.get(cond.code);
+                        const isPassed = cond.passed === true;
+                        const isFailed = cond.passed === false;
+                        return (
+                          <div key={cond.code} className="p-3.5 flex items-start gap-3">
+                            <div className="mt-0.5 shrink-0">
+                              {isPassed ? (
+                                <div className="p-1 bg-emerald-100 text-emerald-700 rounded-full">
+                                  <Check className="w-3.5 h-3.5 stroke-[3]" />
+                                </div>
+                              ) : isFailed ? (
+                                <div className="p-1 bg-rose-100 text-rose-700 rounded-full">
+                                  <X className="w-3.5 h-3.5 stroke-[3]" />
+                                </div>
+                              ) : (
+                                <div className="p-1 bg-indigo-100 text-indigo-700 rounded-full">
+                                  <HelpCircle className="w-3.5 h-3.5" />
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex-1 space-y-0.5 text-xs">
+                              <span className="font-semibold text-slate-800">
+                                {getConditionLabelVi(cond.code, def?.description)}
+                              </span>
+                              <p className="text-slate-600">
+                                <span className="font-medium text-slate-700">Lý do đối chiếu:</span>{' '}
+                                {cond.reason}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Ghi chú pháp lý & Quy định hệ thống */}
           <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-500 space-y-1">
@@ -353,11 +482,10 @@ ${report.recommendations || '—'}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <label
-                  className={`p-4 rounded-xl border flex items-start gap-3 cursor-pointer transition ${
-                    outcome === ProjectVerificationStatus.Verified
-                      ? 'bg-emerald-50/80 border-emerald-300 ring-2 ring-emerald-500/20'
-                      : 'border-slate-200 hover:bg-slate-50'
-                  }`}
+                  className={`p-4 rounded-xl border flex items-start gap-3 cursor-pointer transition ${outcome === ProjectVerificationStatus.Verified
+                    ? 'bg-emerald-50/80 border-emerald-300 ring-2 ring-emerald-500/20'
+                    : 'border-slate-200 hover:bg-slate-50'
+                    }`}
                 >
                   <input
                     type="radio"
@@ -379,11 +507,10 @@ ${report.recommendations || '—'}
                 </label>
 
                 <label
-                  className={`p-4 rounded-xl border flex items-start gap-3 cursor-pointer transition ${
-                    outcome === ProjectVerificationStatus.Failed
-                      ? 'bg-rose-50/80 border-rose-300 ring-2 ring-rose-500/20'
-                      : 'border-slate-200 hover:bg-slate-50'
-                  }`}
+                  className={`p-4 rounded-xl border flex items-start gap-3 cursor-pointer transition ${outcome === ProjectVerificationStatus.Failed
+                    ? 'bg-rose-50/80 border-rose-300 ring-2 ring-rose-500/20'
+                    : 'border-slate-200 hover:bg-slate-50'
+                    }`}
                 >
                   <input
                     type="radio"
@@ -516,11 +643,10 @@ ${report.recommendations || '—'}
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5">
             <div className="flex items-start gap-3">
               <div
-                className={`p-3 rounded-xl border shrink-0 ${
-                  outcome === ProjectVerificationStatus.Verified
-                    ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
-                    : 'bg-rose-50 text-rose-600 border-rose-200'
-                }`}
+                className={`p-3 rounded-xl border shrink-0 ${outcome === ProjectVerificationStatus.Verified
+                  ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
+                  : 'bg-rose-50 text-rose-600 border-rose-200'
+                  }`}
               >
                 <ShieldCheck className="w-6 h-6" />
               </div>
@@ -538,11 +664,10 @@ ${report.recommendations || '—'}
               <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                 <span className="text-slate-500">Kết luận thẩm định:</span>
                 <span
-                  className={`font-bold px-2.5 py-0.5 rounded-full text-[11px] ${
-                    outcome === ProjectVerificationStatus.Verified
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-rose-100 text-rose-800'
-                  }`}
+                  className={`font-bold px-2.5 py-0.5 rounded-full text-[11px] ${outcome === ProjectVerificationStatus.Verified
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-rose-100 text-rose-800'
+                    }`}
                 >
                   {outcome === ProjectVerificationStatus.Verified ? 'ĐẠT CHUẨN' : 'KHÔNG ĐẠT'}
                 </span>
