@@ -345,7 +345,11 @@ export interface VerificationReportResponse {
 
 // 5. Assignment Types
 
+export interface VerificationReportReminder { assignmentId: string; remindAt: string; dueAt: string; isOverdue: boolean; }
+
 export interface VerificationAssignmentResponse {
+  reportDueAtIsEstimated?: boolean;
+  reportReminder?: VerificationReportReminder | null;
   id: string;
   assignedToUserId: string;
   status: VerificationAssignmentStatus;
@@ -604,12 +608,24 @@ export interface ProjectDetailAttachment {
 }
 
 export interface ProjectDetailsData {
+  description?: string | null;
+  features?: string[];
+  startDate?: string | null;
+  actualEndDate?: string | null;
+  completedAt?: string | null;
+  links?: { label: string; url: string }[];
+  results?: { problem?: string; solution?: string; objectives?: string[]; achievements?: string[]; expectedProduct?: string; expectedValue?: string; expectedGrowth?: string };
   documents?: ProjectDetailAttachment[] | null;
   media?: ProjectDetailAttachment[] | null;
   [key: string]: unknown;
 }
 
 export interface VerificationProjectResponse {
+  logoUrl?: string | null;
+  technologies?: string[];
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  recruitment?: { description?: string; deadline?: string; positions?: { id: string; name: string; quantity: number; jobDescription: string; technologies?: string[]; skills?: string[]; requirements?: string[]; benefits?: string[] }[] } | null;
   id: string;
   title: string;
   projectField: string;
@@ -638,6 +654,7 @@ export interface VerificationFinalResultResponse {
 }
 
 export interface ProjectVerificationResponse {
+  projectVersion?: number | null;
   id: string;
   projectId: string;
   projectTitle: string;
@@ -663,6 +680,13 @@ export interface ProjectVerificationsResponse {
 }
 
 export interface ProjectVerificationDetailResponse {
+  reportDueAt?: string | null;
+  reportDueAtIsEstimated?: boolean;
+  reportReminder?: VerificationReportReminder | null;
+  projectSnapshotCapturedAt?: string | null;
+  projectDataSource?: 'Snapshot' | 'CurrentProject' | null;
+  currentProjectVersion?: number | null;
+  currentProject?: VerificationProjectResponse | null;
   verification: ProjectVerificationResponse;
   project: VerificationProjectResponse;
   packageId: string;
@@ -678,6 +702,9 @@ export interface ProjectVerificationDetailResponse {
 }
 
 export interface AdminVerificationDetailResponse {
+  projectDataSource?: ProjectVerificationDetailResponse["projectDataSource"];
+  currentProjectVersion?: number | null;
+  currentProject?: VerificationProjectResponse | null;
   detail: ProjectVerificationDetailResponse;
 }
 
