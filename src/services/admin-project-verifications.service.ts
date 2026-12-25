@@ -84,7 +84,7 @@ export const adminProjectVerificationsService = {
       `/admin/project-verifications/${verificationId}`,
       { signal }
     );
-    return response.data.detail;
+    return { ...response.data.detail, projectDataSource: response.data.projectDataSource, currentProjectVersion: response.data.currentProjectVersion, currentProject: response.data.currentProject };
   },
 
   /**
