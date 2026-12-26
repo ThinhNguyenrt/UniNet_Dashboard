@@ -18,7 +18,7 @@ import {
 import {
   getCriterionLabelVi,
   getConditionLabelVi,
-} from '../project-verifications/VerificationReportView';
+} from '../../utils/assessment-labels';
 import { formatCriterionWeight } from '../../utils/admin-verification-helpers';
 import {
   verificatorReportService,

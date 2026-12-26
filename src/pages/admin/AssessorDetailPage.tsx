@@ -52,6 +52,7 @@ import {
 import { AccountAvatar } from '../../components/management/ManagementUI';
 import { AssessorSpecializationsPanel } from '../../components/admin/AssessorSpecializationsPanel';
 import { AssessorOnboardingDetailView } from '../../components/admin/AssessorOnboardingDetailView';
+import { getCriterionLabelVi, getConditionLabelVi } from '../../utils/assessment-labels';
 
 type DetailTabKey = 'profile' | 'onboarding' | 'history';
 
@@ -117,6 +118,7 @@ export const AssessorDetailPage: React.FC = () => {
   const [isLoadingAssignmentDetail, setIsLoadingAssignmentDetail] = useState(false);
   const [assignmentDetailError, setAssignmentDetailError] = useState<string | null>(null);
   const assignmentAbortRef = useRef<AbortController | null>(null);
+  const reportRubric = assignmentDetail?.report?.assessment?.rubric ?? assignmentDetail?.assessmentRubric;
 
   // Fetch basic assessor detail
   const fetchDetail = useCallback(
@@ -1056,7 +1058,9 @@ export const AssessorDetailPage: React.FC = () => {
                                   {assignmentDetail.report.assessment.scores.map((s) => (
                                     <div key={s.code} className="p-2.5 flex justify-between gap-4">
                                       <div className="space-y-0.5">
-                                        <p className="font-semibold text-slate-800">{s.code}</p>
+                                        <p className="font-semibold text-slate-800">
+                                          {getCriterionLabelVi(s.code, reportRubric?.criteria?.find((criterion) => criterion.code === s.code)?.name)}
+                                        </p>
                                         <p className="text-slate-600">{s.reason}</p>
                                       </div>
                                       <span className="font-bold text-slate-900 shrink-0">
@@ -1075,7 +1079,9 @@ export const AssessorDetailPage: React.FC = () => {
                                   {assignmentDetail.report.assessment.conditions.map((c) => (
                                     <div key={c.code} className="p-2.5 flex justify-between gap-4">
                                       <div className="space-y-0.5">
-                                        <p className="font-semibold text-slate-800">{c.code}</p>
+                                        <p className="font-semibold text-slate-800">
+                                          {getConditionLabelVi(c.code, reportRubric?.conditions?.find((condition) => condition.code === c.code)?.description)}
+                                        </p>
                                         <p className="text-slate-600">{c.reason}</p>
                                       </div>
                                       <span
