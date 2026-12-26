@@ -18,39 +18,7 @@ import {
   projectVerificationStatusStyles,
 } from '../../types/admin-project-verifications';
 import { formatCriterionWeight } from '../../utils/admin-verification-helpers';
-
-const normalizeRubricKey = (value?: string | null) =>
-  (value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-
-const CRITERION_LABELS_VI: Record<string, string> = {
-  requirements: 'Vấn đề và yêu cầu',
-  architecture: 'Kiến trúc và thiết kế',
-  functionality: 'Chức năng và độ hoàn thiện',
-  testing: 'Kiểm thử và độ tin cậy',
-  security: 'Độ bảo mật',
-  documentation: 'Tài liệu và triển khai',
-  applicability: 'Tính ứng dụng',
-};
-
-const CONDITION_LABELS_VI: Record<string, string> = {
-  reviewableevidence:
-    'Có demo, sản phẩm hoặc tài liệu đủ để kiểm tra và có quyền chia sẻ cho mục đích đánh giá',
-  corefunctions: 'Kiểm tra được các chức năng chính trong phạm vi công bố',
-  nocopyrightviolations: 'Có dấu hiệu vi phạm bản quyền',
-  nocopyrightvuilations: 'Có dấu hiệu vi phạm bản quyền',
-};
-
-export const getCriterionLabelVi = (code: string, fallbackName?: string | null) =>
-  CRITERION_LABELS_VI[normalizeRubricKey(code)] ||
-  CRITERION_LABELS_VI[normalizeRubricKey(fallbackName)] ||
-  fallbackName ||
-  code;
-
-export const getConditionLabelVi = (code: string, fallbackDescription?: string | null) =>
-  CONDITION_LABELS_VI[normalizeRubricKey(code)] ||
-  CONDITION_LABELS_VI[normalizeRubricKey(fallbackDescription)] ||
-  fallbackDescription ||
-  code;
+import { getCriterionLabelVi, getConditionLabelVi } from '../../utils/assessment-labels';
 
 interface VerificationReportViewProps {
   reports: VerificationReportResponse[];
